@@ -26,6 +26,11 @@ jobs:
       - name: Install
         run: npm ci
 
+      - name: Typecheck & visitor unit tests
+        run: |
+          npm run typecheck
+          npm test
+
       # The committed Kotlin must be exactly what the generator produces from the IDLs.
       - name: Regenerate clients and reference vectors
         run: |
