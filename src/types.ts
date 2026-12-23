@@ -16,7 +16,7 @@ export const NUM: Record<string, NumSpec> = {
   i8: { kt: 'Byte', size: 1, lit: (n) => `${n}` },
   i16: { kt: 'Short', size: 2, lit: (n) => `${n}` },
   i32: { kt: 'Int', size: 4, lit: (n) => `${n}` },
-  i64: { kt: 'Long', size: 8, lit: (n) => `${n}L` },
+  i64: { kt: 'Long', size: 8, lit: (n) => (`${n}` === '-9223372036854775808' ? 'Long.MIN_VALUE' : `${n}L`) },
   i128: { kt: 'BigInteger', size: 16, lit: (n) => `BigInteger("${n}")` },
   shortU16: { kt: 'UShort', size: 2, lit: (n) => `${n}u` },
   f32: { kt: 'Float', size: 4, lit: (n) => `${n}f` },

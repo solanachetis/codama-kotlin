@@ -4,6 +4,7 @@ import { RenderContext, type RenderKotlinOptions } from './context.js';
 import { renderDataIo } from './dataIo.js';
 import { renderInstructions } from './instructions.js';
 import { fileHeader, kdoc, ktString, pascal, screaming } from './naming.js';
+import { fromV2 } from './fromV2.js';
 import { normalizeRoot } from './normalize.js';
 import { writeGenerated } from './output.js';
 import { checkNames, checkPackage } from './validate.js';
@@ -50,7 +51,9 @@ export function renderKotlinFiles(root: RootNode, options: RenderKotlinOptions):
 
   checkPackage(options.packageName);
   if (options.runtimePackage) checkPackage(options.runtimePackage);
-  const ctx = new RenderContext(normalizeRoot(root), options);
+  const major = Number.parseInt(root.version, 10);
+  if (major > 2) throw new Error(`Codama ${root.version} IDLs are not supported: codama-kotlin reads 1.x and 2.x`);
+  const ctx = new RenderContext(normalizeRoot(major === 2 ? fromV2(root) : root), options);
   checkNames(ctx);
   const files = new FileMap(ctx.unsupported);
   const relPath = (sub: string, file: string, pkg = ctx.basePackage): string =>
