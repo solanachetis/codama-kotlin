@@ -37,6 +37,7 @@ jobs:
           npm run generate
           npm run generate:squads
           npm run generate:seeds
+          npm run generate:programs
           npm run vectors
 
       - name: Generated code is up to date

@@ -18,12 +18,14 @@ import codama.generated.token.types.*
  * @param source The source account.
  * @param destination The destination account.
  * @param authority The source account owner or its multisignature account.
+ * @param authorityIsSigner Whether `authority` signs this instruction.
  */
 fun withdrawExcessLamportsInstruction(
     source: SolanaPublicKey,
     destination: SolanaPublicKey,
     authority: SolanaPublicKey,
     multiSigners: List<SolanaPublicKey> = emptyList(),
+    authorityIsSigner: Boolean = multiSigners.isEmpty(),
     programId: SolanaPublicKey = TokenProgram.PROGRAM_ID,
 ): TransactionInstruction {
     val w = DataWriter()
@@ -33,7 +35,7 @@ fun withdrawExcessLamportsInstruction(
         buildList {
             add(AccountMeta(source, isSigner = false, isWritable = true))
             add(AccountMeta(destination, isSigner = false, isWritable = true))
-            add(AccountMeta(authority, isSigner = multiSigners.isEmpty(), isWritable = false))
+            add(AccountMeta(authority, isSigner = authorityIsSigner, isWritable = false))
             multiSigners.forEach { add(AccountMeta(it, isSigner = true, isWritable = false)) }
         },
         w.toByteArray(),

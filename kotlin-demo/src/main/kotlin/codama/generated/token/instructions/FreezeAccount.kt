@@ -16,12 +16,14 @@ import codama.generated.token.types.*
  * @param account The account to freeze.
  * @param mint The token mint.
  * @param owner The mint freeze authority or its multisignature account.
+ * @param ownerIsSigner Whether `owner` signs this instruction.
  */
 fun freezeAccountInstruction(
     account: SolanaPublicKey,
     mint: SolanaPublicKey,
     owner: SolanaPublicKey,
     multiSigners: List<SolanaPublicKey> = emptyList(),
+    ownerIsSigner: Boolean = multiSigners.isEmpty(),
     programId: SolanaPublicKey = TokenProgram.PROGRAM_ID,
 ): TransactionInstruction {
     val w = DataWriter()
@@ -31,7 +33,7 @@ fun freezeAccountInstruction(
         buildList {
             add(AccountMeta(account, isSigner = false, isWritable = true))
             add(AccountMeta(mint, isSigner = false, isWritable = false))
-            add(AccountMeta(owner, isSigner = multiSigners.isEmpty(), isWritable = false))
+            add(AccountMeta(owner, isSigner = ownerIsSigner, isWritable = false))
             multiSigners.forEach { add(AccountMeta(it, isSigner = true, isWritable = false)) }
         },
         w.toByteArray(),

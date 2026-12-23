@@ -69,9 +69,9 @@ data class Proposal(
             val f2 = r.u64(bigEndian = false)
             val f3 = ProposalStatus.read(r)
             val f4 = r.u8()
-            val f5 = List(r.u32().toInt()) { SolanaPublicKey(r.bytes(32)) }
-            val f6 = List(r.u32().toInt()) { SolanaPublicKey(r.bytes(32)) }
-            val f7 = List(r.u32().toInt()) { SolanaPublicKey(r.bytes(32)) }
+            val f5 = List(r.u32(bigEndian = false).toInt()) { SolanaPublicKey(r.bytes(32)) }
+            val f6 = List(r.u32(bigEndian = false).toInt()) { SolanaPublicKey(r.bytes(32)) }
+            val f7 = List(r.u32(bigEndian = false).toInt()) { SolanaPublicKey(r.bytes(32)) }
             return Proposal(multisig = f1, transactionIndex = f2, status = f3, bump = f4, approved = f5, rejected = f6, cancelled = f7)
         }
 

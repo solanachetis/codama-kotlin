@@ -23,6 +23,7 @@ import codama.generated.token.types.*
  * @param authority The account's owner/delegate or its multisignature account.
  * @param amount The amount of tokens to burn.
  * @param decimals Expected number of base 10 digits to the right of the decimal place.
+ * @param authorityIsSigner Whether `authority` signs this instruction.
  */
 fun burnCheckedInstruction(
     account: SolanaPublicKey,
@@ -31,6 +32,7 @@ fun burnCheckedInstruction(
     amount: ULong,
     decimals: UByte,
     multiSigners: List<SolanaPublicKey> = emptyList(),
+    authorityIsSigner: Boolean = multiSigners.isEmpty(),
     programId: SolanaPublicKey = TokenProgram.PROGRAM_ID,
 ): TransactionInstruction {
     val w = DataWriter()
@@ -42,7 +44,7 @@ fun burnCheckedInstruction(
         buildList {
             add(AccountMeta(account, isSigner = false, isWritable = true))
             add(AccountMeta(mint, isSigner = false, isWritable = true))
-            add(AccountMeta(authority, isSigner = multiSigners.isEmpty(), isWritable = false))
+            add(AccountMeta(authority, isSigner = authorityIsSigner, isWritable = false))
             multiSigners.forEach { add(AccountMeta(it, isSigner = true, isWritable = false)) }
         },
         w.toByteArray(),

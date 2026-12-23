@@ -57,7 +57,7 @@ data class ConfigTransaction(
             val f2 = SolanaPublicKey(r.bytes(32))
             val f3 = r.u64(bigEndian = false)
             val f4 = r.u8()
-            val f5 = List(r.u32().toInt()) { ConfigAction.read(r) }
+            val f5 = List(r.u32(bigEndian = false).toInt()) { ConfigAction.read(r) }
             return ConfigTransaction(multisig = f1, creator = f2, index = f3, bump = f4, actions = f5)
         }
 

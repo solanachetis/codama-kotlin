@@ -22,6 +22,7 @@ import codama.generated.token.types.*
  * @param mintAuthority The mint's minting authority or its multisignature account.
  * @param amount The amount of new tokens to mint.
  * @param decimals Expected number of base 10 digits to the right of the decimal place.
+ * @param mintAuthorityIsSigner Whether `mintAuthority` signs this instruction.
  */
 fun mintToCheckedInstruction(
     mint: SolanaPublicKey,
@@ -30,6 +31,7 @@ fun mintToCheckedInstruction(
     amount: ULong,
     decimals: UByte,
     multiSigners: List<SolanaPublicKey> = emptyList(),
+    mintAuthorityIsSigner: Boolean = multiSigners.isEmpty(),
     programId: SolanaPublicKey = TokenProgram.PROGRAM_ID,
 ): TransactionInstruction {
     val w = DataWriter()
@@ -41,7 +43,7 @@ fun mintToCheckedInstruction(
         buildList {
             add(AccountMeta(mint, isSigner = false, isWritable = true))
             add(AccountMeta(token, isSigner = false, isWritable = true))
-            add(AccountMeta(mintAuthority, isSigner = multiSigners.isEmpty(), isWritable = false))
+            add(AccountMeta(mintAuthority, isSigner = mintAuthorityIsSigner, isWritable = false))
             multiSigners.forEach { add(AccountMeta(it, isSigner = true, isWritable = false)) }
         },
         w.toByteArray(),

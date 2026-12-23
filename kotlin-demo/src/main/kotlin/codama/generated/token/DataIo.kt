@@ -51,6 +51,19 @@ internal class DataWriter {
     fun f32(v: Float, bigEndian: Boolean = false) = int(v.toRawBits().toLong(), 4, bigEndian)
     fun f64(v: Double, bigEndian: Boolean = false) = int(v.toRawBits(), 8, bigEndian)
 
+    /** Solana's compact length: 7 bits per byte, the high bit says that more follow. */
+    fun shortU16(v: UShort) {
+        var rest = v.toInt()
+        while (rest > 0x7F) { int((rest and 0x7F or 0x80).toLong(), 1, false); rest = rest shr 7 }
+        int(rest.toLong(), 1, false)
+    }
+
+    /** A length about to be written in a prefix that stops at [max]: a longer one must fail, not wrap around. */
+    fun fits(length: Int, max: Int): Int {
+        require(length <= max) { "$length items or bytes, but the length prefix stops at $max" }
+        return length
+    }
+
     fun toByteArray(): ByteArray = buf.copyOf(size)
 
     private companion object {
@@ -93,6 +106,16 @@ internal class DataReader(private val data: ByteArray, private var offset: Int =
     }
     fun f32(bigEndian: Boolean = false): Float = Float.fromBits(int(4, bigEndian).toInt())
     fun f64(bigEndian: Boolean = false): Double = Double.fromBits(int(8, bigEndian))
+    fun shortU16(): UShort {
+        var v = 0
+        for (i in 0 until 3) {
+            val b = int(1, false).toInt()
+            require(i == 0 || b != 0) { "shortU16 not in its shortest form" }
+            v = v or ((b and 0x7F) shl (7 * i))
+            if (b and 0x80 == 0) { require(v <= 0xFFFF) { "shortU16 out of range" }; return v.toUShort() }
+        }
+        error("shortU16 too long")
+    }
 }
 
 /** Constant bytes from the IDL (Anchor discriminators), written in hex. */

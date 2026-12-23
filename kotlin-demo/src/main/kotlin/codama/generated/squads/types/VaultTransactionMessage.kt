@@ -61,9 +61,9 @@ data class VaultTransactionMessage(
             val f0 = r.u8()
             val f1 = r.u8()
             val f2 = r.u8()
-            val f3 = List(r.u32().toInt()) { SolanaPublicKey(r.bytes(32)) }
-            val f4 = List(r.u32().toInt()) { MultisigCompiledInstruction.read(r) }
-            val f5 = List(r.u32().toInt()) { MultisigMessageAddressTableLookup.read(r) }
+            val f3 = List(r.u32(bigEndian = false).toInt()) { SolanaPublicKey(r.bytes(32)) }
+            val f4 = List(r.u32(bigEndian = false).toInt()) { MultisigCompiledInstruction.read(r) }
+            val f5 = List(r.u32(bigEndian = false).toInt()) { MultisigMessageAddressTableLookup.read(r) }
             return VaultTransactionMessage(numSigners = f0, numWritableSigners = f1, numWritableNonSigners = f2, accountKeys = f3, instructions = f4, addressTableLookups = f5)
         }
 

@@ -1,0 +1,139 @@
+// A made-up program that gathers the cases most likely to give wrong code: names that hide each other, small length
+// prefixes, addresses computed with another program... Kotlin must compile it and agree with Solana Kit's encoders.
+import { writeFileSync } from 'node:fs';
+import { createFromRoot } from 'codama';
+import {
+  addEncoderSizePrefix, getAddressDecoder, getAddressEncoder, getArrayEncoder, getBase58Decoder, getProgramDerivedAddress,
+  getStructEncoder, getU16Encoder, getU32Encoder, getU64Encoder, getU8Encoder, getUtf8Encoder, Endian,
+} from '@solana/kit';
+import { renderVisitor } from '../dist/index.js';
+
+const outDir = 'kotlin-demo/src/test/kotlin';
+const pkg = 'codama.generated.programs.edge';
+const address = (i) => getAddressDecoder().decode(new Uint8Array(32).fill(i));
+const [PROGRAM, OTHER, OWNER, CUSTOM] = [address(50), address(51), address(52), address(53)];
+const hex = (b) => Buffer.from(b).toString('hex');
+const key = (a) => `SolanaPublicKey.from("${a}")`;
+
+const num = (format, endian = 'le') => ({ kind: 'numberTypeNode', format, endian });
+const u8 = num('u8');
+const publicKey = { kind: 'publicKeyTypeNode' };
+const link = (name) => ({ kind: 'definedTypeLinkNode', name });
+const field = (name, type, rest) => ({ kind: 'structFieldTypeNode', name, type, ...rest });
+const struct = (...fields) => ({ kind: 'structTypeNode', fields });
+const defined = (name, type) => ({ kind: 'definedTypeNode', name, type });
+const list = (item, prefix) => ({ kind: 'arrayTypeNode', item, count: { kind: 'prefixedCountNode', prefix } });
+const text = (prefix) => ({ kind: 'sizePrefixTypeNode', type: { kind: 'stringTypeNode', encoding: 'utf8' }, prefix });
+const omitted = (defaultValue) => ({ defaultValue, defaultValueStrategy: 'omitted' });
+const account = (name, rest) => ({ kind: 'instructionAccountNode', name, isWritable: false, isSigner: false, isOptional: false, ...rest });
+const arg = (name, type, rest) => ({ kind: 'instructionArgumentNode', name, type, ...rest });
+const from = (kind, name) => ({ kind, name });
+const pdaDefault = (name, seeds = [], rest) => ({
+  defaultValue: { kind: 'pdaValueNode', pda: { kind: 'pdaLinkNode', name }, seeds: seeds.map(([seed, value]) => ({ kind: 'pdaSeedValueNode', name: seed, value })), ...rest },
+});
+const word = (s) => ({ kind: 'constantPdaSeedNode', type: { kind: 'bytesTypeNode' }, value: { kind: 'bytesValueNode', encoding: 'base58', data: getBase58Decoder().decode(new TextEncoder().encode(s)) } });
+const seed = (name, type) => ({ kind: 'variablePdaSeedNode', name, type });
+const tag = (n) => arg('discriminator', u8, omitted({ kind: 'numberValueNode', number: n }));
+
+const root = {
+  kind: 'rootNode', standard: 'codama', version: '1.8.0',
+  program: {
+    kind: 'programNode', name: 'edge', publicKey: PROGRAM, version: '0.0.0',
+    definedTypes: [
+      defined('config', struct(field('fee', num('u16')))),
+      defined('color', struct(field('r', u8), field('w', u8), field('v0', u8))),
+      defined('mode', { kind: 'enumTypeNode', size: u8, variants: ['slow', 'fast'].map((name) => ({ kind: 'enumEmptyVariantTypeNode', name })) }),
+      defined('edgeInstruction', struct(field('x', u8))),
+      defined('value', { kind: 'enumTypeNode', size: num('u16', 'be'), variants: [
+        { kind: 'enumTupleVariantTypeNode', name: 'string', tuple: { kind: 'tupleTypeNode', items: [text(u8)] } },
+        { kind: 'enumTupleVariantTypeNode', name: 'list', tuple: { kind: 'tupleTypeNode', items: [list(publicKey, u8)] } },
+        { kind: 'enumStructVariantTypeNode', name: 'nothing', struct: struct() },
+      ] }),
+    ],
+    accounts: [
+      { kind: 'accountNode', name: 'config', data: struct(field('x', num('u64'))) },
+      { kind: 'accountNode', name: 'pool', data: struct(
+        field('mode', link('mode'), omitted({ kind: 'enumValueNode', enum: link('mode'), variant: 'fast' })),
+        field('config', link('config')),
+        field('rate', num('f64'), {}),
+      ) },
+    ],
+    pdas: [
+      { kind: 'pdaNode', name: 'vault', seeds: [word('vault'), seed('owner', publicKey)] },
+      { kind: 'pdaNode', name: 'numbered', seeds: [seed('index', num('u32'))] },
+      { kind: 'pdaNode', name: 'fixed', programId: OTHER, seeds: [word('fixed')] },
+    ],
+    instructions: [
+      { kind: 'instructionNode', name: 'list',
+        accounts: [
+          account('owner', { isSigner: true }),
+          account('maybe', { isOptional: true }),
+          account('vault', pdaDefault('vault', [['owner', from('accountValueNode', 'owner')]])),
+          account('receiver', { defaultValue: from('accountValueNode', 'vault') }),
+          account('numbered', pdaDefault('numbered', [['index', { kind: 'numberValueNode', number: 7 }]])),
+          account('fixed', pdaDefault('fixed')),
+          account('elsewhere', pdaDefault('vault', [['owner', from('accountValueNode', 'owner')]], { programId: from('accountValueNode', 'receiver') })),
+          account('unknown', pdaDefault('vault', [['owner', from('accountValueNode', 'maybe')]])),
+        ],
+        arguments: [tag(1), arg('w', u8), arg('r', u8), arg('v0', text(u8)), arg('config', link('config')), arg('input', link('edgeInstruction')), arg('scale', num('f64'), { defaultValue: { kind: 'numberValueNode', number: 1 } })],
+      },
+    ],
+  },
+  additionalPrograms: [{ kind: 'programNode', name: 'other', publicKey: OTHER, version: '0.0.0', pdas: [{ kind: 'pdaNode', name: 'vault', seeds: [word('vault'), seed('owner', publicKey)] }] }],
+};
+
+const { packageName, runtimePackage } = { packageName: pkg, runtimePackage: 'codama.generated.programs.runtime' };
+createFromRoot(root).accept(renderVisitor(outDir, { packageName, runtimePackage, emitRuntime: false }));
+
+const utf8 = (s) => getUtf8Encoder().encode(s);
+const pda = async (programAddress, ...seeds) => (await getProgramDerivedAddress({ programAddress, seeds }))[0];
+const owner = getAddressEncoder().encode(OWNER);
+const RECEIVER = address(54);
+const shortText = addEncoderSizePrefix(getUtf8Encoder(), getU8Encoder());
+const f64 = (n) => { const b = Buffer.alloc(8); b.writeDoubleLE(n); return b; };
+const be16 = (n) => getU16Encoder({ endian: Endian.Big }).encode(n);
+const joined = (...parts) => hex(Buffer.concat(parts.map((p) => Buffer.from(p))));
+
+const metas = async (programId) => [
+  `${OWNER} signer`, `${programId}`, await pda(programId, utf8('vault'), owner), RECEIVER,
+  await pda(programId, getU32Encoder().encode(7)), await pda(OTHER, utf8('fixed')), await pda(RECEIVER, utf8('vault'), owner), address(55),
+];
+const data = joined([1], [5], [6], shortText.encode('hé'), getU16Encoder().encode(300), [9], f64(1));
+const call = (rest) => `runBlocking { listInstructionAsync(owner = ${key(OWNER)}, receiver = ${key(RECEIVER)}, unknown = ${key(address(55))}, w_ = 5u, r_ = 6u, v0_ = "hé", config = Config(300u), input = ${pkg}.types.EdgeInstruction(9u)${rest}) }`;
+const quoted = (list) => `listOf(${list.map((s) => `"${s}"`).join(', ')})`;
+const parse = '{ parseEdgeInstruction(it, it.programId)?.toInstruction(it.programId) }';
+const keys = getArrayEncoder(getAddressEncoder(), { size: getU8Encoder() });
+
+const lines = [
+  `instruction("computed addresses", "${data}", ${quoted(await metas(PROGRAM))}, ${call('')}) ${parse}`,
+  `instruction("computed addresses, other program", "${data}", ${quoted(await metas(CUSTOM))}, ${call(`, programId = ${key(CUSTOM)}`)}) ${parse}`,
+  `account("account whose field type has the name of an account", "${joined([1], getStructEncoder([['fee', getU16Encoder()]]).encode({ fee: 5 }), f64(2.5))}", Pool(codama.generated.programs.edge.types.Config(5u), 2.5).encode()) { Pool.decode(it).encode() }`,
+  `account("the account with that name", "${hex(getU64Encoder().encode(5))}", codama.generated.programs.edge.accounts.Config(5uL).encode()) { codama.generated.programs.edge.accounts.Config.decode(it).encode() }`,
+  `account("fields named like local variables", "010203", Color(1u, 2u, 3u).encode()) { Color.decode(it).encode() }`,
+  `account("variant named String", "${joined(be16(0), shortText.encode('hé'))}", Value.String("hé").encode()) { Value.decode(it).encode() }`,
+  `account("variant named List", "${joined(be16(1), keys.encode([OWNER, OTHER]))}", Value.List(listOf(${key(OWNER)}, ${key(OTHER)})).encode()) { Value.decode(it).encode() }`,
+  `account("variant without fields", "0002", Value.Nothing.encode()) { Value.decode(it).encode() }`,
+  `account("longest text", "${joined(be16(0), shortText.encode('a'.repeat(255)))}", Value.String("a".repeat(255)).encode()) { Value.decode(it).encode() }`,
+  `same("PDA of the additional program", "${await pda(OTHER, utf8('vault'), owner)}", runBlocking { findOtherVaultPda(${key(OWNER)}).base58() })`,
+  'refused("text too long for its prefix") { Value.String("a".repeat(256)).encode() }',
+  `refused("list too long for its prefix") { Value.List(List(256) { ${key(OWNER)} }).encode() }`,
+];
+writeFileSync(`${outDir}/codama/generated/programs/EdgeCasesTest.kt`, `// Generated by scripts/edge-cases.mjs with the encoders of @solana/kit. Do not edit.
+package codama.generated.programs
+
+import ${pkg}.accounts.Pool
+import ${pkg}.instructions.*
+import ${pkg}.pdas.findOtherVaultPda
+import ${pkg}.types.*
+import com.solana.publickey.SolanaPublicKey
+import kotlinx.coroutines.runBlocking
+import kotlin.test.Test
+
+class EdgeCasesTest {
+    @Test
+    fun sameBytesAndAccounts() = SameAsJs.check {
+${lines.map((l) => `        ${l}`).join('\n')}
+    }
+}
+`);
+console.log('edge cases: 1 instruction, 5 types, 2 accounts, 4 PDAs');

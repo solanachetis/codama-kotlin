@@ -28,49 +28,44 @@ interface ParserEntry {
   minAccounts?: number;
 }
 
-function resolvePdaDefault(
-  ctx: RenderContext,
-  acc: any,
-  accountNames: Set<string>,
-  argNameMap: Map<string, string>,
-  argTypes: Map<string, any>,
-): PdaDefaultInfo | null {
+/**
+ * How to compute an account whose default is a PDA, or null when Kotlin cannot: the account is then required.
+ */
+function resolvePdaDefault(ctx: RenderContext, ix: any, acc: any, argNameMap: ReadonlyMap<string, string>): PdaDefaultInfo | null {
   const def = acc.defaultValue;
-  if (!def || def.kind !== 'pdaValueNode') return null;
   if (def.pda?.kind !== 'pdaLinkNode') return null;
-  const pdaInfo = ctx.pdaMap.get(def.pda.name);
-  if (!pdaInfo) return null;
+  const info = ctx.findPda(def.pda);
+  if (!info) return null;
 
-  const seedArgs: Array<{ seedName: string; expr: string; deps: string[] }> = [];
-  for (const s of def.seeds || []) {
-    if (s.kind !== 'pdaSeedValueNode') return null;
-    const val = s.value;
-    let expr: string | null = null;
-    const deps: string[] = [];
-    if (val.kind === 'accountValueNode') {
-      if (!accountNames.has(val.name)) return null;
-      expr = ident(val.name);
-      deps.push(val.name);
-    } else if (val.kind === 'argumentValueNode') {
-      const mapped = argNameMap.get(val.name);
-      if (!mapped) return null;
-      expr = mapped;
-    } else if (val.kind === 'programIdValueNode') {
-      expr = 'programId';
-    } else {
-      const argType = argTypes.get(s.name) || { kind: 'publicKeyTypeNode' };
-      expr = valueLiteral(ctx, val, argType);
+  const resolve = (value: any, seedName: string, type: any, kt: string): PdaDefaultInfo['seedArgs'][number] | null => {
+    if (value.kind === 'accountValueNode') {
+      const other = ix.accounts.find((a: any) => a.name === value.name);
+      if (!other || other.isOptional || kt !== 'SolanaPublicKey') return null;
+      return { seedName, expr: ident(value.name), deps: [value.name] };
     }
-    if (expr === null) return null;
-    seedArgs.push({ seedName: ident(s.name), expr, deps });
-  }
-
-  return {
-    accountName: acc.name,
-    paramName: ident(acc.name),
-    pdaFnName: pdaInfo.fnName,
-    seedArgs,
+    if (value.kind === 'argumentValueNode') {
+      const arg = ix.arguments.find((a: any) => a.name === value.name);
+      if (!arg || arg.defaultValueStrategy === 'omitted') return null;
+      if (ktType(ctx, arg.type, pascal(ix.name) + pascal(arg.name)) !== kt) return null;
+      return { seedName, expr: argNameMap.get(value.name)!, deps: [] };
+    }
+    if (value.kind === 'programIdValueNode') return kt === 'SolanaPublicKey' ? { seedName, expr: 'programId', deps: [] } : null;
+    const expr = valueLiteral(ctx, value, type);
+    return expr === null ? null : { seedName, expr, deps: [] };
   };
+
+  const given = new Map<string, any>(def.seeds.filter((s: any) => s.kind === 'pdaSeedValueNode').map((s: any) => [s.name, s.value]));
+  const seedArgs = info.variableSeeds.map((seed) =>
+    given.has(seed.name) ? resolve(given.get(seed.name), ident(seed.name), seed.type, seed.ktType) : null,
+  );
+  if (def.programId) {
+    seedArgs.push(resolve(def.programId, 'programId', { kind: 'publicKeyTypeNode' }, 'SolanaPublicKey'));
+  } else if (info.program === ctx.program && !info.pda.programId) {
+    // The PDA belongs to the program that is called, which is not always the official one.
+    seedArgs.push({ seedName: 'programId', expr: 'programId', deps: [] });
+  }
+  if (seedArgs.some((s) => s === null)) return null;
+  return { accountName: acc.name, paramName: ident(acc.name), pdaFnName: info.fnName, seedArgs: seedArgs as PdaDefaultInfo['seedArgs'] };
 }
 
 export function renderInstructions(
@@ -79,9 +74,16 @@ export function renderInstructions(
   relPath: (sub: string, file: string) => string,
 ): void {
   const parsers: ParserEntry[] = [];
+  // The parser declares one class per instruction, next to the types of their arguments.
+  ctx.shadowed = new Set([
+    ...ctx.program.instructions.map((ix: any) => pascal(ix.name)),
+    `${ctx.programName}Instruction`,
+    ctx.programObject,
+  ]);
 
   for (const ix of ctx.program.instructions) {
     const fnName = `${camel(ix.name)}Instruction`;
+    ctx.checkClassName('instruction', ix.name, ['List']);
     const params: Param[] = [];
     const metas: string[] = [];
     const accountReads: string[] = [];
@@ -102,14 +104,13 @@ export function renderInstructions(
 
     const accountNames = new Set<string>(ix.accounts.map((a: any) => a.name));
     const argNameMap = new Map<string, string>();
-    const argTypes = new Map<string, any>();
     for (const arg of ix.arguments) {
       const mapped = ident(accountNames.has(arg.name) ? `${arg.name}Arg` : arg.name);
       argNameMap.set(arg.name, mapped);
-      argTypes.set(arg.name, arg.type);
     }
 
     const pdaDefaults: PdaDefaultInfo[] = [];
+    const signerFlags: Param[] = [];
 
     ix.accounts.forEach((acc: any, i: number) => {
       const n = ident(acc.name);
@@ -123,16 +124,15 @@ export function renderInstructions(
       let def: string | null = null;
       if (acc.defaultValue) {
         if (acc.defaultValue.kind === 'pdaValueNode') {
-          const resolved = resolvePdaDefault(ctx, acc, accountNames, argNameMap, argTypes);
-          if (resolved) {
-            pdaDefaults.push(resolved);
-          } else {
-            ctx.unsupported.push(`account default pdaValueNode (${ix.name}.${acc.name}) -> unresolved`);
-          }
+          const resolved = resolvePdaDefault(ctx, ix, acc, argNameMap);
+          if (resolved) pdaDefaults.push(resolved);
         } else {
+          // Defaults that only the app knows (payer, identity, a resolver...) leave the account required.
           def = valueLiteral(ctx, acc.defaultValue, { kind: 'publicKeyTypeNode' });
-          if (def === null && acc.defaultValue.kind !== 'identityValueNode') {
-            ctx.unsupported.push(`account default ${acc.defaultValue.kind} (${ix.name}.${acc.name}) -> made required`);
+          if (acc.defaultValue.kind === 'accountValueNode') {
+            // Kotlin only lets a default use parameters declared before it: the required ones come first.
+            const other = params.find((p) => p.rawName === acc.defaultValue.name);
+            if (other && other.def === null && other.kt === 'SolanaPublicKey') def = other.name;
           }
         }
       }
@@ -141,19 +141,16 @@ export function renderInstructions(
 
       let signer: string;
       if (acc.isSigner === 'either') {
-        if (remainingSignerArgs.length) {
-          signer = remainingSignerArgs.map((r: string) => `${r}.isEmpty()`).join(' && ');
-        } else {
-          params.push({
-            name: `${n}IsSigner`,
-            rawName: `${acc.name}IsSigner`,
-            kt: 'Boolean',
-            def: 'true',
-            docs: [`Whether \`${acc.name}\` signs this instruction.`],
-          });
-          accountReads.push(`val ${n}IsSigner = metas[${i}].isSigner`);
-          signer = `${n}IsSigner`;
-        }
+        // Only the caller knows. With extra signers it is usually a multisig, which cannot sign itself.
+        signer = `${acc.name}IsSigner`;
+        signerFlags.push({
+          name: signer,
+          rawName: signer,
+          kt: 'Boolean',
+          def: remainingSignerArgs.length ? remainingSignerArgs.map((r: string) => `${r}.isEmpty()`).join(' && ') : 'true',
+          docs: [`Whether \`${acc.name}\` signs this instruction.`],
+        });
+        accountReads.push(`val ${signer} = metas[${i}].isSigner`);
       } else {
         signer = acc.isSigner ? 'true' : 'false';
       }
@@ -174,16 +171,15 @@ export function renderInstructions(
       const n = argNameMap.get(arg.name)!;
       const hint = pascal(ix.name) + pascal(arg.name);
       if (arg.defaultValueStrategy === 'omitted' && arg.defaultValue) {
-        const stmts = writeStmts(ctx, arg.type, valueLiteral(ctx, arg.defaultValue, arg.type)!, hint);
+        const constant = valueLiteral(ctx, arg.defaultValue, arg.type);
+        if (constant === null) ctx.unsupported.push(`constant ${arg.defaultValue.kind} (${ix.name}.${arg.name})`);
+        const stmts = writeStmts(ctx, arg.type, constant ?? 'null', hint);
         dataStmts.push(...stmts);
         if (argReads.length) discOk = false;
         else discStmts.push(...stmts);
         continue;
       }
       const def = arg.defaultValue ? valueLiteral(ctx, arg.defaultValue, arg.type) : null;
-      if (arg.defaultValue && def === null) {
-        ctx.unsupported.push(`argument default ${arg.defaultValue.kind} (${ix.name}.${arg.name}) -> made required`);
-      }
       params.push({ name: n, rawName: arg.name, kt: ktType(ctx, arg.type, hint), def, docs: arg.docs });
       dataStmts.push(...writeStmts(ctx, arg.type, n, hint));
       argReads.push(`val ${n} = ${readExpr(ctx, arg.type, hint)}`);
@@ -195,17 +191,22 @@ export function renderInstructions(
         ctx.unsupported.push(`remaining accounts ${r.value.kind} (${ix.name})`);
         continue;
       }
+      // One list has one kind of account, so "some of them sign" cannot be written.
+      if (r.isSigner === 'either') ctx.unsupported.push(`remaining accounts that may or may not sign (${ix.name})`);
       const n = ident(r.value.name);
       params.push({
         name: n,
         rawName: r.value.name,
-        kt: 'List<SolanaPublicKey>',
+        kt: `${ctx.std('List')}<SolanaPublicKey>`,
         def: r.isOptional ? 'emptyList()' : null,
         docs: r.docs,
       });
       metas.push(`${n}.forEach { add(AccountMeta(it, isSigner = ${r.isSigner === true}, isWritable = ${r.isWritable === true})) }`);
       accountReads.push(`val ${n} = metas.drop(${ix.accounts.length}).map { it.publicKey }`);
     }
+
+    // Last, because their default may use the lists of extra signers.
+    params.push(...signerFlags);
 
     const omittedOk = !omitOptional || optionalCount === 0 || (optionalCount === 1 && optionalTrailing && remaining.length === 0);
     if (discOk && discStmts.length && remaining.length <= 1 && omittedOk) {
@@ -214,6 +215,11 @@ export function renderInstructions(
       parsers.push({ ix, skipped: true });
     }
     params.push({ name: 'programId', rawName: 'programId', kt: 'SolanaPublicKey', def: `${ctx.programObject}.PROGRAM_ID`, docs: [] });
+
+    const names = params.map((p) => p.name);
+    for (const clash of new Set(names.filter((n, i) => names.indexOf(n) !== i))) {
+      ctx.unsupported.push(`two parameters named ${clash} (${ix.name})`);
+    }
 
     const ordered = [...params.filter((p) => p.def === null), ...params.filter((p) => p.def !== null)];
     const paramDocs = params
@@ -240,7 +246,10 @@ ${metas.length ? `        buildList {\n${metas.map((m) => `            ${m}`).jo
       const asyncParams = params.map((p) =>
         pdaAccountSet.has(p.rawName)
           ? { ...p, kt: 'SolanaPublicKey?', def: 'null' }
-          : p,
+          : // Its default is an account that may be left out here, so the caller has to give it.
+            pdaDefaults.some((d) => d.paramName === p.def)
+            ? { ...p, def: null }
+            : p,
       );
       const orderedAsync = [
         ...asyncParams.filter((p) => p.def === null),
@@ -269,7 +278,7 @@ ${metas.length ? `        buildList {\n${metas.map((m) => `            ${m}`).jo
             return `${s.seedName} = ${expr}`;
           })
           .join(', ');
-        return `    val ${resolvedVar(d.accountName)} = ${d.paramName} ?: ${d.pdaFnName}(${callArgs}).publicKey`;
+        return `    val ${resolvedVar(d.accountName)} = ${d.paramName} ?: ${d.pdaFnName}(${callArgs})`;
       });
 
       const forwardArgs = ordered
@@ -349,7 +358,7 @@ ${[...p.argReads!, ...p.accountReads!].map((l) => `        ${l}`).join('\n')}
     const skipped = parsers.filter((p) => p.skipped).map((p) => p.ix.name);
     const parserBody = `/** A decoded ${ctx.program.name} instruction: which one it is, its accounts by name and its arguments. */
 sealed class ${sealed} {
-    /** Builds this instruction again with the generated builder: same data bytes, same accounts. */
+    /** Builds this instruction with the generated builder: the accounts and flags are those the IDL describes. */
     abstract fun toInstruction(programId: SolanaPublicKey = ${ctx.programObject}.PROGRAM_ID): TransactionInstruction
 
 ${variants.join('\n\n')}
@@ -358,7 +367,8 @@ ${variants.join('\n\n')}
 /**
  * Decodes [instruction] if it belongs to the program (by default [${ctx.programObject}.PROGRAM_ID]) and its data
  * starts with the discriminator of one of its instructions, else returns null. Every data byte must be read and
- * there must be enough accounts, so a lucky prefix is not enough.${skipped.length ? `\n *\n * Not recognized (no leading discriminator, several remaining-account lists, or left-out optional accounts that would be ambiguous): ${skipped.join(', ')}.` : ''}
+ * there must be enough accounts, so a lucky prefix is not enough. Accounts that the IDL does not name are ignored, and
+ * signer or writable flags that differ from the IDL are not reported: check [instruction] itself for those.${skipped.length ? `\n *\n * Not recognized (no leading discriminator, several remaining-account lists, or left-out optional accounts that would be ambiguous): ${skipped.join(', ')}.` : ''}
  */
 fun parse${ctx.programName}Instruction(
     instruction: TransactionInstruction,
@@ -393,4 +403,5 @@ ${parseFns.join('\n\n')}
       `${fileHeader(ctx.program.name, ctx.basePackage, 'instructions', imports)}\n${parserBody}`,
     );
   }
+  ctx.shadowed = new Set();
 }

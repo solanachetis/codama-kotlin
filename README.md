@@ -10,23 +10,41 @@ Given any **Codama IDL** (or Anchor IDL converted via `@codama/nodes-from-anchor
 - **PDA finders** (`suspend fun find...Pda(...)`) matching `@solana/kit` seed derivation
 - **Program error enums** (`fromCode(code)`)
 - **Fail-fast safety**: stops with an explicit error on any unsupported Codama node instead of silently emitting wrong bytes
+- **Your code is safe**: only files that `codama-kotlin` generated are ever replaced or deleted
 
 ---
 
 ## Verified Against Official Clients
 
+The tests build each instruction with the generated Kotlin and with the official JavaScript client, then compare the data
+bytes and the accounts (address, signer, writable). Where a parser exists, the instruction is also parsed and rebuilt.
+
 | Program | Verification |
 | :--- | :--- |
-| **SPL Token** (`solana-program/token`) | **28 / 28 instructions** & all accounts (`Mint`, `Token`, `Multisig`) verified **byte-for-byte** against `@solana-program/token` (JS) |
+| **SPL Token** | **28 / 28 instructions** & all accounts (`Mint`, `Token`, `Multisig`) against `@solana-program/token` |
+| **System** | **14 / 14 instructions** & the `Nonce` account against `@solana-program/system` |
+| **Stake** | **17 / 17 instructions** & every state of the stake account against `@solana-program/stake` |
+| **Address Lookup Table** | **5 / 5 instructions** (including the computed address) & the account against `@solana-program/address-lookup-table` |
+| **Compute Budget** | **5 / 5 instructions** against `@solana-program/compute-budget` |
+| **Memo** | **1 / 1 instruction** against `@solana-program/memo` |
+| **Loader v3** | **6 / 8 instructions** against `@solana-program/loader-v3` 0.8.0, which is older than the current IDL for the rest |
+| **Associated Token Account** | **2 / 4 instructions** against `@solana-program/token`, which does not have the current form of the others |
+| **Config** | **1 / 1 instruction** against the encoders of `@solana/kit` (there is no official JavaScript client) |
 | **Squads v4** (`squads_multisig_program`) | Anchor 8-byte discriminators, data enums, PDAs verified against mainnet/devnet (`ProgramConfig` matches on-chain address) |
 | **PDA Seeds** (all seed kinds) | Constant & variable seeds (string, bytes, pubkey, numbers, programId) verified against `@solana/kit` |
 | **128-bit integers** (`u128` / `i128`) | Little-endian & big-endian round-trip, boundary values (`0`, `2^128-1`, `-2^127`, `2^127-1`), and out-of-range checks |
+
+A made-up program (`scripts/edge-cases.mjs`) also covers clashing names, small length prefixes and computed addresses.
 
 CI regenerates every client from its IDL on every push and asserts `git diff --exit-code` before running the TypeScript, Kotlin/JVM, and Android build suites.
 
 ---
 
 ## Quickstart
+
+```bash
+npm install --save-dev codama codama-kotlin
+```
 
 ### 1. As a Codama Visitor (TypeScript / JavaScript)
 
@@ -39,7 +57,7 @@ const idl = JSON.parse(readFileSync('idl/token.json', 'utf8')) as RootNode;
 const codama = createFromRoot(idl);
 
 codama.accept(
-  renderVisitor('src/main/kotlin', {
+  renderVisitor('app/src/main/kotlin', {
     packageName: 'com.example.generated.token',
     // Optional: share one DataIo.kt across multiple generated programs
     runtimePackage: 'com.example.generated.runtime',
@@ -47,28 +65,42 @@ codama.accept(
 );
 ```
 
-### 2. From the CLI
+### 2. From the command line
 
 ```bash
-npm run build
-
-# Generate a standalone client
-node dist/cli.js generate idl/token.json \
-  --out kotlin-demo/src/main/kotlin \
-  --package codama.generated.token
-
-# Or share a single DataIo.kt runtime across multiple programs
-node dist/cli.js generate idl/token.json \
+# One program
+npx codama-kotlin generate idl/token.json \
   --out app/src/main/kotlin \
-  --package com.example.token \
-  --runtime-package com.example.codama
+  --package com.example.generated.token
 
-node dist/cli.js generate idl/squads.json \
+# Several programs sharing one DataIo.kt: the first one writes it, the others reuse it
+npx codama-kotlin generate idl/token.json \
   --out app/src/main/kotlin \
-  --package com.example.squads \
-  --runtime-package com.example.codama \
+  --package com.example.generated.token \
+  --runtime-package com.example.generated.runtime
+
+npx codama-kotlin generate idl/squads.json \
+  --out app/src/main/kotlin \
+  --package com.example.generated.squads \
+  --runtime-package com.example.generated.runtime \
   --no-emit-runtime
 ```
+
+Or with the [Codama CLI](https://github.com/codama-idl/codama), in `codama.json`:
+
+```json
+{
+  "idl": "idl/token.json",
+  "scripts": {
+    "kotlin": {
+      "from": "codama-kotlin",
+      "args": ["app/src/main/kotlin", { "packageName": "com.example.generated.token" }]
+    }
+  }
+}
+```
+
+The app needs `com.solanamobile:web3-solana` (tested with 0.3.1).
 
 ### 3. Use in Android / Solana Seeker (with Mobile Wallet Adapter)
 
@@ -94,7 +126,7 @@ val ix = transferCheckedInstruction(
 npm ci
 npm run typecheck
 npm test              # TypeScript Codama Visitor & codegen tests
-npm run generate:all  # Regenerate Token, Squads v4, and PDA seed clients
+npm run generate:all  # Regenerate every client and the comparison tests
 
 cd kotlin-demo
 ./gradlew test        # Byte-for-byte SPL Token, Squads, PDA, Parser, 128-bit & Core tests
@@ -104,7 +136,12 @@ cd kotlin-demo
 
 ## Current Limits (Honest List)
 
-- **Types not yet supported:** `mapTypeNode`, `setTypeNode`, `tupleTypeNode`, Token-2022 TLV extensions.
+- **Token-2022 is not supported yet:** its extensions, `zeroableOptionTypeNode`, `remainderOptionTypeNode`, `mapTypeNode` and `setTypeNode` are missing.
+- **Not generated:** events, constants and sub-instructions of the IDL are left out. Everything else either works or stops the generation with an error.
+- **Refused for now:** text or structs with a fixed size, an option directly inside an option, and lists of extra accounts where only some of them sign.
+- **Parsers read what the IDL describes:** extra accounts and different signer or writable flags are not reported, so a wallet guard must also look at the original instruction.
+- **Codama 1.x IDLs only:** the format of Codama 2 (release candidate) is not read yet.
+- **Defaults that only the app knows** (payer, identity, resolvers, bumps) are required parameters in Kotlin.
 - **Additional programs:** only PDAs from `additionalPrograms` are generated (not their instructions).
 - **Gradle plugin:** not yet packaged as a Gradle plugin — run the Codama visitor / CLI and commit or wire a Gradle exec task.
 - **Fail-fast guarantee:** any unsupported node fails generation cleanly with a list of missing node kinds.

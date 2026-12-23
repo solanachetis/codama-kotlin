@@ -17,6 +17,7 @@ import codama.generated.token.types.*
  * @param owner The current authority or the multisignature account of the mint or account to update.
  * @param authorityType The type of authority to update.
  * @param newAuthority The new authority
+ * @param ownerIsSigner Whether `owner` signs this instruction.
  */
 fun setAuthorityInstruction(
     owned: SolanaPublicKey,
@@ -24,6 +25,7 @@ fun setAuthorityInstruction(
     authorityType: AuthorityType,
     newAuthority: SolanaPublicKey?,
     multiSigners: List<SolanaPublicKey> = emptyList(),
+    ownerIsSigner: Boolean = multiSigners.isEmpty(),
     programId: SolanaPublicKey = TokenProgram.PROGRAM_ID,
 ): TransactionInstruction {
     val w = DataWriter()
@@ -35,7 +37,7 @@ fun setAuthorityInstruction(
         programId,
         buildList {
             add(AccountMeta(owned, isSigner = false, isWritable = true))
-            add(AccountMeta(owner, isSigner = multiSigners.isEmpty(), isWritable = false))
+            add(AccountMeta(owner, isSigner = ownerIsSigner, isWritable = false))
             multiSigners.forEach { add(AccountMeta(it, isSigner = true, isWritable = false)) }
         },
         w.toByteArray(),

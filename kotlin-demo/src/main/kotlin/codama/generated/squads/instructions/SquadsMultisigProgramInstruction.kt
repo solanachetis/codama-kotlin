@@ -12,7 +12,7 @@ import codama.generated.squads.types.*
 
 /** A decoded squadsMultisigProgram instruction: which one it is, its accounts by name and its arguments. */
 sealed class SquadsMultisigProgramInstruction {
-    /** Builds this instruction again with the generated builder: same data bytes, same accounts. */
+    /** Builds this instruction with the generated builder: the accounts and flags are those the IDL describes. */
     abstract fun toInstruction(programId: SolanaPublicKey = SquadsMultisigProgram.PROGRAM_ID): TransactionInstruction
 
     /**
@@ -545,7 +545,8 @@ sealed class SquadsMultisigProgramInstruction {
 /**
  * Decodes [instruction] if it belongs to the program (by default [SquadsMultisigProgram.PROGRAM_ID]) and its data
  * starts with the discriminator of one of its instructions, else returns null. Every data byte must be read and
- * there must be enough accounts, so a lucky prefix is not enough.
+ * there must be enough accounts, so a lucky prefix is not enough. Accounts that the IDL does not name are ignored, and
+ * signer or writable flags that differ from the IDL are not reported: check [instruction] itself for those.
  */
 fun parseSquadsMultisigProgramInstruction(
     instruction: TransactionInstruction,
@@ -676,7 +677,7 @@ private fun parseMultisigCreateV2(ixData: ByteArray, metas: List<AccountMeta>, i
         val r = DataReader(ixData, MULTISIG_CREATE_V2_DISCRIMINATOR.size)
         val configAuthority = (if (r.u8().toLong() == 0L) { null } else SolanaPublicKey(r.bytes(32)))
         val threshold = r.u16(bigEndian = false)
-        val members = List(r.u32().toInt()) { Member.read(r) }
+        val members = List(r.u32(bigEndian = false).toInt()) { Member.read(r) }
         val timeLock = r.u32(bigEndian = false)
         val rentCollector = (if (r.u8().toLong() == 0L) { null } else SolanaPublicKey(r.bytes(32)))
         val memo = (if (r.u8().toLong() == 0L) { null } else r.bytes(r.u32(bigEndian = false).toInt()).decodeToString(throwOnInvalidSequence = true))
@@ -804,8 +805,8 @@ private fun parseMultisigAddSpendingLimit(ixData: ByteArray, metas: List<Account
         val mint = SolanaPublicKey(r.bytes(32))
         val amount = r.u64(bigEndian = false)
         val period = Period.entries[r.u8().toInt()]
-        val members = List(r.u32().toInt()) { SolanaPublicKey(r.bytes(32)) }
-        val destinations = List(r.u32().toInt()) { SolanaPublicKey(r.bytes(32)) }
+        val members = List(r.u32(bigEndian = false).toInt()) { SolanaPublicKey(r.bytes(32)) }
+        val destinations = List(r.u32(bigEndian = false).toInt()) { SolanaPublicKey(r.bytes(32)) }
         val memo = (if (r.u8().toLong() == 0L) { null } else r.bytes(r.u32(bigEndian = false).toInt()).decodeToString(throwOnInvalidSequence = true))
         val multisig = metas[0].publicKey
         val configAuthority = metas[1].publicKey
@@ -839,7 +840,7 @@ private fun parseConfigTransactionCreate(ixData: ByteArray, metas: List<AccountM
     if (!ixData.startsWithBytes(CONFIG_TRANSACTION_CREATE_DISCRIMINATOR) || metas.size < 5) return null
     return runCatching {
         val r = DataReader(ixData, CONFIG_TRANSACTION_CREATE_DISCRIMINATOR.size)
-        val actions = List(r.u32().toInt()) { ConfigAction.read(r) }
+        val actions = List(r.u32(bigEndian = false).toInt()) { ConfigAction.read(r) }
         val memo = (if (r.u8().toLong() == 0L) { null } else r.bytes(r.u32(bigEndian = false).toInt()).decodeToString(throwOnInvalidSequence = true))
         val multisig = metas[0].publicKey
         val transaction = metas[1].publicKey

@@ -112,7 +112,7 @@ describe('codama-kotlin visitor', () => {
     assert.match(depositFile, /fun depositInstruction\(/);
     assert.match(depositFile, /suspend fun depositInstructionAsync\(/);
     assert.match(depositFile, /vault: SolanaPublicKey\? = null,/);
-    assert.match(depositFile, /val resolvedVault = vault \?: findVaultPda\(owner = owner\)\.publicKey/);
+    assert.match(depositFile, /val resolvedVault = vault \?: findVaultPda\(owner = owner, programId = programId\)\n/);
   });
 
   it('supports shared runtimePackage without duplicating DataIo.kt', () => {

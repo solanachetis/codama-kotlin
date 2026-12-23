@@ -13,7 +13,7 @@ data class BatchDataItem(
     internal fun write(w: DataWriter) {
         w.u8(numberOfAccounts)
         val v11 = instructionData
-        w.u8(v11.size.toUByte())
+        w.u8(w.fits(v11.size, 255).toUByte())
         w.bytes(v11)
     }
 

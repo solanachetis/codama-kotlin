@@ -12,7 +12,7 @@ import codama.generated.token.types.*
 
 /** A decoded token instruction: which one it is, its accounts by name and its arguments. */
 sealed class TokenInstruction {
-    /** Builds this instruction again with the generated builder: same data bytes, same accounts. */
+    /** Builds this instruction with the generated builder: the accounts and flags are those the IDL describes. */
     abstract fun toInstruction(programId: SolanaPublicKey = TokenProgram.PROGRAM_ID): TransactionInstruction
 
     /**
@@ -88,8 +88,9 @@ sealed class TokenInstruction {
         val authority: SolanaPublicKey,
         val amount: ULong,
         val multiSigners: List<SolanaPublicKey>,
+        val authorityIsSigner: Boolean,
     ) : TokenInstruction() {
-        override fun toInstruction(programId: SolanaPublicKey): TransactionInstruction = transferInstruction(source = source, destination = destination, authority = authority, amount = amount, multiSigners = multiSigners, programId = programId)
+        override fun toInstruction(programId: SolanaPublicKey): TransactionInstruction = transferInstruction(source = source, destination = destination, authority = authority, amount = amount, multiSigners = multiSigners, authorityIsSigner = authorityIsSigner, programId = programId)
     }
 
     /**
@@ -102,8 +103,9 @@ sealed class TokenInstruction {
         val owner: SolanaPublicKey,
         val amount: ULong,
         val multiSigners: List<SolanaPublicKey>,
+        val ownerIsSigner: Boolean,
     ) : TokenInstruction() {
-        override fun toInstruction(programId: SolanaPublicKey): TransactionInstruction = approveInstruction(source = source, delegate = delegate, owner = owner, amount = amount, multiSigners = multiSigners, programId = programId)
+        override fun toInstruction(programId: SolanaPublicKey): TransactionInstruction = approveInstruction(source = source, delegate = delegate, owner = owner, amount = amount, multiSigners = multiSigners, ownerIsSigner = ownerIsSigner, programId = programId)
     }
 
     /**
@@ -113,8 +115,9 @@ sealed class TokenInstruction {
         val source: SolanaPublicKey,
         val owner: SolanaPublicKey,
         val multiSigners: List<SolanaPublicKey>,
+        val ownerIsSigner: Boolean,
     ) : TokenInstruction() {
-        override fun toInstruction(programId: SolanaPublicKey): TransactionInstruction = revokeInstruction(source = source, owner = owner, multiSigners = multiSigners, programId = programId)
+        override fun toInstruction(programId: SolanaPublicKey): TransactionInstruction = revokeInstruction(source = source, owner = owner, multiSigners = multiSigners, ownerIsSigner = ownerIsSigner, programId = programId)
     }
 
     /**
@@ -126,8 +129,9 @@ sealed class TokenInstruction {
         val authorityType: AuthorityType,
         val newAuthority: SolanaPublicKey?,
         val multiSigners: List<SolanaPublicKey>,
+        val ownerIsSigner: Boolean,
     ) : TokenInstruction() {
-        override fun toInstruction(programId: SolanaPublicKey): TransactionInstruction = setAuthorityInstruction(owned = owned, owner = owner, authorityType = authorityType, newAuthority = newAuthority, multiSigners = multiSigners, programId = programId)
+        override fun toInstruction(programId: SolanaPublicKey): TransactionInstruction = setAuthorityInstruction(owned = owned, owner = owner, authorityType = authorityType, newAuthority = newAuthority, multiSigners = multiSigners, ownerIsSigner = ownerIsSigner, programId = programId)
     }
 
     /**
@@ -139,8 +143,9 @@ sealed class TokenInstruction {
         val mintAuthority: SolanaPublicKey,
         val amount: ULong,
         val multiSigners: List<SolanaPublicKey>,
+        val mintAuthorityIsSigner: Boolean,
     ) : TokenInstruction() {
-        override fun toInstruction(programId: SolanaPublicKey): TransactionInstruction = mintToInstruction(mint = mint, token = token, mintAuthority = mintAuthority, amount = amount, multiSigners = multiSigners, programId = programId)
+        override fun toInstruction(programId: SolanaPublicKey): TransactionInstruction = mintToInstruction(mint = mint, token = token, mintAuthority = mintAuthority, amount = amount, multiSigners = multiSigners, mintAuthorityIsSigner = mintAuthorityIsSigner, programId = programId)
     }
 
     /**
@@ -153,8 +158,9 @@ sealed class TokenInstruction {
         val authority: SolanaPublicKey,
         val amount: ULong,
         val multiSigners: List<SolanaPublicKey>,
+        val authorityIsSigner: Boolean,
     ) : TokenInstruction() {
-        override fun toInstruction(programId: SolanaPublicKey): TransactionInstruction = burnInstruction(account = account, mint = mint, authority = authority, amount = amount, multiSigners = multiSigners, programId = programId)
+        override fun toInstruction(programId: SolanaPublicKey): TransactionInstruction = burnInstruction(account = account, mint = mint, authority = authority, amount = amount, multiSigners = multiSigners, authorityIsSigner = authorityIsSigner, programId = programId)
     }
 
     /**
@@ -166,8 +172,9 @@ sealed class TokenInstruction {
         val destination: SolanaPublicKey,
         val owner: SolanaPublicKey,
         val multiSigners: List<SolanaPublicKey>,
+        val ownerIsSigner: Boolean,
     ) : TokenInstruction() {
-        override fun toInstruction(programId: SolanaPublicKey): TransactionInstruction = closeAccountInstruction(account = account, destination = destination, owner = owner, multiSigners = multiSigners, programId = programId)
+        override fun toInstruction(programId: SolanaPublicKey): TransactionInstruction = closeAccountInstruction(account = account, destination = destination, owner = owner, multiSigners = multiSigners, ownerIsSigner = ownerIsSigner, programId = programId)
     }
 
     /**
@@ -178,8 +185,9 @@ sealed class TokenInstruction {
         val mint: SolanaPublicKey,
         val owner: SolanaPublicKey,
         val multiSigners: List<SolanaPublicKey>,
+        val ownerIsSigner: Boolean,
     ) : TokenInstruction() {
-        override fun toInstruction(programId: SolanaPublicKey): TransactionInstruction = freezeAccountInstruction(account = account, mint = mint, owner = owner, multiSigners = multiSigners, programId = programId)
+        override fun toInstruction(programId: SolanaPublicKey): TransactionInstruction = freezeAccountInstruction(account = account, mint = mint, owner = owner, multiSigners = multiSigners, ownerIsSigner = ownerIsSigner, programId = programId)
     }
 
     /**
@@ -190,8 +198,9 @@ sealed class TokenInstruction {
         val mint: SolanaPublicKey,
         val owner: SolanaPublicKey,
         val multiSigners: List<SolanaPublicKey>,
+        val ownerIsSigner: Boolean,
     ) : TokenInstruction() {
-        override fun toInstruction(programId: SolanaPublicKey): TransactionInstruction = thawAccountInstruction(account = account, mint = mint, owner = owner, multiSigners = multiSigners, programId = programId)
+        override fun toInstruction(programId: SolanaPublicKey): TransactionInstruction = thawAccountInstruction(account = account, mint = mint, owner = owner, multiSigners = multiSigners, ownerIsSigner = ownerIsSigner, programId = programId)
     }
 
     /**
@@ -211,8 +220,9 @@ sealed class TokenInstruction {
         val amount: ULong,
         val decimals: UByte,
         val multiSigners: List<SolanaPublicKey>,
+        val authorityIsSigner: Boolean,
     ) : TokenInstruction() {
-        override fun toInstruction(programId: SolanaPublicKey): TransactionInstruction = transferCheckedInstruction(source = source, mint = mint, destination = destination, authority = authority, amount = amount, decimals = decimals, multiSigners = multiSigners, programId = programId)
+        override fun toInstruction(programId: SolanaPublicKey): TransactionInstruction = transferCheckedInstruction(source = source, mint = mint, destination = destination, authority = authority, amount = amount, decimals = decimals, multiSigners = multiSigners, authorityIsSigner = authorityIsSigner, programId = programId)
     }
 
     /**
@@ -231,8 +241,9 @@ sealed class TokenInstruction {
         val amount: ULong,
         val decimals: UByte,
         val multiSigners: List<SolanaPublicKey>,
+        val ownerIsSigner: Boolean,
     ) : TokenInstruction() {
-        override fun toInstruction(programId: SolanaPublicKey): TransactionInstruction = approveCheckedInstruction(source = source, mint = mint, delegate = delegate, owner = owner, amount = amount, decimals = decimals, multiSigners = multiSigners, programId = programId)
+        override fun toInstruction(programId: SolanaPublicKey): TransactionInstruction = approveCheckedInstruction(source = source, mint = mint, delegate = delegate, owner = owner, amount = amount, decimals = decimals, multiSigners = multiSigners, ownerIsSigner = ownerIsSigner, programId = programId)
     }
 
     /**
@@ -249,8 +260,9 @@ sealed class TokenInstruction {
         val amount: ULong,
         val decimals: UByte,
         val multiSigners: List<SolanaPublicKey>,
+        val mintAuthorityIsSigner: Boolean,
     ) : TokenInstruction() {
-        override fun toInstruction(programId: SolanaPublicKey): TransactionInstruction = mintToCheckedInstruction(mint = mint, token = token, mintAuthority = mintAuthority, amount = amount, decimals = decimals, multiSigners = multiSigners, programId = programId)
+        override fun toInstruction(programId: SolanaPublicKey): TransactionInstruction = mintToCheckedInstruction(mint = mint, token = token, mintAuthority = mintAuthority, amount = amount, decimals = decimals, multiSigners = multiSigners, mintAuthorityIsSigner = mintAuthorityIsSigner, programId = programId)
     }
 
     /**
@@ -268,8 +280,9 @@ sealed class TokenInstruction {
         val amount: ULong,
         val decimals: UByte,
         val multiSigners: List<SolanaPublicKey>,
+        val authorityIsSigner: Boolean,
     ) : TokenInstruction() {
-        override fun toInstruction(programId: SolanaPublicKey): TransactionInstruction = burnCheckedInstruction(account = account, mint = mint, authority = authority, amount = amount, decimals = decimals, multiSigners = multiSigners, programId = programId)
+        override fun toInstruction(programId: SolanaPublicKey): TransactionInstruction = burnCheckedInstruction(account = account, mint = mint, authority = authority, amount = amount, decimals = decimals, multiSigners = multiSigners, authorityIsSigner = authorityIsSigner, programId = programId)
     }
 
     /**
@@ -405,8 +418,9 @@ sealed class TokenInstruction {
         val destination: SolanaPublicKey,
         val authority: SolanaPublicKey,
         val multiSigners: List<SolanaPublicKey>,
+        val authorityIsSigner: Boolean,
     ) : TokenInstruction() {
-        override fun toInstruction(programId: SolanaPublicKey): TransactionInstruction = withdrawExcessLamportsInstruction(source = source, destination = destination, authority = authority, multiSigners = multiSigners, programId = programId)
+        override fun toInstruction(programId: SolanaPublicKey): TransactionInstruction = withdrawExcessLamportsInstruction(source = source, destination = destination, authority = authority, multiSigners = multiSigners, authorityIsSigner = authorityIsSigner, programId = programId)
     }
 
     /**
@@ -418,8 +432,9 @@ sealed class TokenInstruction {
         val authority: SolanaPublicKey,
         val amount: ULong?,
         val multiSigners: List<SolanaPublicKey>,
+        val authorityIsSigner: Boolean,
     ) : TokenInstruction() {
-        override fun toInstruction(programId: SolanaPublicKey): TransactionInstruction = unwrapLamportsInstruction(source = source, destination = destination, authority = authority, amount = amount, multiSigners = multiSigners, programId = programId)
+        override fun toInstruction(programId: SolanaPublicKey): TransactionInstruction = unwrapLamportsInstruction(source = source, destination = destination, authority = authority, amount = amount, multiSigners = multiSigners, authorityIsSigner = authorityIsSigner, programId = programId)
     }
 
     /**
@@ -436,7 +451,8 @@ sealed class TokenInstruction {
 /**
  * Decodes [instruction] if it belongs to the program (by default [TokenProgram.PROGRAM_ID]) and its data
  * starts with the discriminator of one of its instructions, else returns null. Every data byte must be read and
- * there must be enough accounts, so a lucky prefix is not enough.
+ * there must be enough accounts, so a lucky prefix is not enough. Accounts that the IDL does not name are ignored, and
+ * signer or writable flags that differ from the IDL are not reported: check [instruction] itself for those.
  */
 fun parseTokenInstruction(
     instruction: TransactionInstruction,
@@ -536,9 +552,10 @@ private fun parseTransfer(ixData: ByteArray, metas: List<AccountMeta>, ixProgram
         val source = metas[0].publicKey
         val destination = metas[1].publicKey
         val authority = metas[2].publicKey
+        val authorityIsSigner = metas[2].isSigner
         val multiSigners = metas.drop(3).map { it.publicKey }
         if (r.hasRemaining()) return null
-        TokenInstruction.Transfer(source = source, destination = destination, authority = authority, amount = amount, multiSigners = multiSigners)
+        TokenInstruction.Transfer(source = source, destination = destination, authority = authority, amount = amount, multiSigners = multiSigners, authorityIsSigner = authorityIsSigner)
     }.getOrNull()
 }
 
@@ -552,9 +569,10 @@ private fun parseApprove(ixData: ByteArray, metas: List<AccountMeta>, ixProgramI
         val source = metas[0].publicKey
         val delegate = metas[1].publicKey
         val owner = metas[2].publicKey
+        val ownerIsSigner = metas[2].isSigner
         val multiSigners = metas.drop(3).map { it.publicKey }
         if (r.hasRemaining()) return null
-        TokenInstruction.Approve(source = source, delegate = delegate, owner = owner, amount = amount, multiSigners = multiSigners)
+        TokenInstruction.Approve(source = source, delegate = delegate, owner = owner, amount = amount, multiSigners = multiSigners, ownerIsSigner = ownerIsSigner)
     }.getOrNull()
 }
 
@@ -566,9 +584,10 @@ private fun parseRevoke(ixData: ByteArray, metas: List<AccountMeta>, ixProgramId
         val r = DataReader(ixData, REVOKE_DISCRIMINATOR.size)
         val source = metas[0].publicKey
         val owner = metas[1].publicKey
+        val ownerIsSigner = metas[1].isSigner
         val multiSigners = metas.drop(2).map { it.publicKey }
         if (r.hasRemaining()) return null
-        TokenInstruction.Revoke(source = source, owner = owner, multiSigners = multiSigners)
+        TokenInstruction.Revoke(source = source, owner = owner, multiSigners = multiSigners, ownerIsSigner = ownerIsSigner)
     }.getOrNull()
 }
 
@@ -582,9 +601,10 @@ private fun parseSetAuthority(ixData: ByteArray, metas: List<AccountMeta>, ixPro
         val newAuthority = (if (r.u8().toLong() == 0L) { null } else SolanaPublicKey(r.bytes(32)))
         val owned = metas[0].publicKey
         val owner = metas[1].publicKey
+        val ownerIsSigner = metas[1].isSigner
         val multiSigners = metas.drop(2).map { it.publicKey }
         if (r.hasRemaining()) return null
-        TokenInstruction.SetAuthority(owned = owned, owner = owner, authorityType = authorityType, newAuthority = newAuthority, multiSigners = multiSigners)
+        TokenInstruction.SetAuthority(owned = owned, owner = owner, authorityType = authorityType, newAuthority = newAuthority, multiSigners = multiSigners, ownerIsSigner = ownerIsSigner)
     }.getOrNull()
 }
 
@@ -598,9 +618,10 @@ private fun parseMintTo(ixData: ByteArray, metas: List<AccountMeta>, ixProgramId
         val mint = metas[0].publicKey
         val token = metas[1].publicKey
         val mintAuthority = metas[2].publicKey
+        val mintAuthorityIsSigner = metas[2].isSigner
         val multiSigners = metas.drop(3).map { it.publicKey }
         if (r.hasRemaining()) return null
-        TokenInstruction.MintTo(mint = mint, token = token, mintAuthority = mintAuthority, amount = amount, multiSigners = multiSigners)
+        TokenInstruction.MintTo(mint = mint, token = token, mintAuthority = mintAuthority, amount = amount, multiSigners = multiSigners, mintAuthorityIsSigner = mintAuthorityIsSigner)
     }.getOrNull()
 }
 
@@ -614,9 +635,10 @@ private fun parseBurn(ixData: ByteArray, metas: List<AccountMeta>, ixProgramId: 
         val account = metas[0].publicKey
         val mint = metas[1].publicKey
         val authority = metas[2].publicKey
+        val authorityIsSigner = metas[2].isSigner
         val multiSigners = metas.drop(3).map { it.publicKey }
         if (r.hasRemaining()) return null
-        TokenInstruction.Burn(account = account, mint = mint, authority = authority, amount = amount, multiSigners = multiSigners)
+        TokenInstruction.Burn(account = account, mint = mint, authority = authority, amount = amount, multiSigners = multiSigners, authorityIsSigner = authorityIsSigner)
     }.getOrNull()
 }
 
@@ -629,9 +651,10 @@ private fun parseCloseAccount(ixData: ByteArray, metas: List<AccountMeta>, ixPro
         val account = metas[0].publicKey
         val destination = metas[1].publicKey
         val owner = metas[2].publicKey
+        val ownerIsSigner = metas[2].isSigner
         val multiSigners = metas.drop(3).map { it.publicKey }
         if (r.hasRemaining()) return null
-        TokenInstruction.CloseAccount(account = account, destination = destination, owner = owner, multiSigners = multiSigners)
+        TokenInstruction.CloseAccount(account = account, destination = destination, owner = owner, multiSigners = multiSigners, ownerIsSigner = ownerIsSigner)
     }.getOrNull()
 }
 
@@ -644,9 +667,10 @@ private fun parseFreezeAccount(ixData: ByteArray, metas: List<AccountMeta>, ixPr
         val account = metas[0].publicKey
         val mint = metas[1].publicKey
         val owner = metas[2].publicKey
+        val ownerIsSigner = metas[2].isSigner
         val multiSigners = metas.drop(3).map { it.publicKey }
         if (r.hasRemaining()) return null
-        TokenInstruction.FreezeAccount(account = account, mint = mint, owner = owner, multiSigners = multiSigners)
+        TokenInstruction.FreezeAccount(account = account, mint = mint, owner = owner, multiSigners = multiSigners, ownerIsSigner = ownerIsSigner)
     }.getOrNull()
 }
 
@@ -659,9 +683,10 @@ private fun parseThawAccount(ixData: ByteArray, metas: List<AccountMeta>, ixProg
         val account = metas[0].publicKey
         val mint = metas[1].publicKey
         val owner = metas[2].publicKey
+        val ownerIsSigner = metas[2].isSigner
         val multiSigners = metas.drop(3).map { it.publicKey }
         if (r.hasRemaining()) return null
-        TokenInstruction.ThawAccount(account = account, mint = mint, owner = owner, multiSigners = multiSigners)
+        TokenInstruction.ThawAccount(account = account, mint = mint, owner = owner, multiSigners = multiSigners, ownerIsSigner = ownerIsSigner)
     }.getOrNull()
 }
 
@@ -677,9 +702,10 @@ private fun parseTransferChecked(ixData: ByteArray, metas: List<AccountMeta>, ix
         val mint = metas[1].publicKey
         val destination = metas[2].publicKey
         val authority = metas[3].publicKey
+        val authorityIsSigner = metas[3].isSigner
         val multiSigners = metas.drop(4).map { it.publicKey }
         if (r.hasRemaining()) return null
-        TokenInstruction.TransferChecked(source = source, mint = mint, destination = destination, authority = authority, amount = amount, decimals = decimals, multiSigners = multiSigners)
+        TokenInstruction.TransferChecked(source = source, mint = mint, destination = destination, authority = authority, amount = amount, decimals = decimals, multiSigners = multiSigners, authorityIsSigner = authorityIsSigner)
     }.getOrNull()
 }
 
@@ -695,9 +721,10 @@ private fun parseApproveChecked(ixData: ByteArray, metas: List<AccountMeta>, ixP
         val mint = metas[1].publicKey
         val delegate = metas[2].publicKey
         val owner = metas[3].publicKey
+        val ownerIsSigner = metas[3].isSigner
         val multiSigners = metas.drop(4).map { it.publicKey }
         if (r.hasRemaining()) return null
-        TokenInstruction.ApproveChecked(source = source, mint = mint, delegate = delegate, owner = owner, amount = amount, decimals = decimals, multiSigners = multiSigners)
+        TokenInstruction.ApproveChecked(source = source, mint = mint, delegate = delegate, owner = owner, amount = amount, decimals = decimals, multiSigners = multiSigners, ownerIsSigner = ownerIsSigner)
     }.getOrNull()
 }
 
@@ -712,9 +739,10 @@ private fun parseMintToChecked(ixData: ByteArray, metas: List<AccountMeta>, ixPr
         val mint = metas[0].publicKey
         val token = metas[1].publicKey
         val mintAuthority = metas[2].publicKey
+        val mintAuthorityIsSigner = metas[2].isSigner
         val multiSigners = metas.drop(3).map { it.publicKey }
         if (r.hasRemaining()) return null
-        TokenInstruction.MintToChecked(mint = mint, token = token, mintAuthority = mintAuthority, amount = amount, decimals = decimals, multiSigners = multiSigners)
+        TokenInstruction.MintToChecked(mint = mint, token = token, mintAuthority = mintAuthority, amount = amount, decimals = decimals, multiSigners = multiSigners, mintAuthorityIsSigner = mintAuthorityIsSigner)
     }.getOrNull()
 }
 
@@ -729,9 +757,10 @@ private fun parseBurnChecked(ixData: ByteArray, metas: List<AccountMeta>, ixProg
         val account = metas[0].publicKey
         val mint = metas[1].publicKey
         val authority = metas[2].publicKey
+        val authorityIsSigner = metas[2].isSigner
         val multiSigners = metas.drop(3).map { it.publicKey }
         if (r.hasRemaining()) return null
-        TokenInstruction.BurnChecked(account = account, mint = mint, authority = authority, amount = amount, decimals = decimals, multiSigners = multiSigners)
+        TokenInstruction.BurnChecked(account = account, mint = mint, authority = authority, amount = amount, decimals = decimals, multiSigners = multiSigners, authorityIsSigner = authorityIsSigner)
     }.getOrNull()
 }
 
@@ -865,9 +894,10 @@ private fun parseWithdrawExcessLamports(ixData: ByteArray, metas: List<AccountMe
         val source = metas[0].publicKey
         val destination = metas[1].publicKey
         val authority = metas[2].publicKey
+        val authorityIsSigner = metas[2].isSigner
         val multiSigners = metas.drop(3).map { it.publicKey }
         if (r.hasRemaining()) return null
-        TokenInstruction.WithdrawExcessLamports(source = source, destination = destination, authority = authority, multiSigners = multiSigners)
+        TokenInstruction.WithdrawExcessLamports(source = source, destination = destination, authority = authority, multiSigners = multiSigners, authorityIsSigner = authorityIsSigner)
     }.getOrNull()
 }
 
@@ -881,9 +911,10 @@ private fun parseUnwrapLamports(ixData: ByteArray, metas: List<AccountMeta>, ixP
         val source = metas[0].publicKey
         val destination = metas[1].publicKey
         val authority = metas[2].publicKey
+        val authorityIsSigner = metas[2].isSigner
         val multiSigners = metas.drop(3).map { it.publicKey }
         if (r.hasRemaining()) return null
-        TokenInstruction.UnwrapLamports(source = source, destination = destination, authority = authority, amount = amount, multiSigners = multiSigners)
+        TokenInstruction.UnwrapLamports(source = source, destination = destination, authority = authority, amount = amount, multiSigners = multiSigners, authorityIsSigner = authorityIsSigner)
     }.getOrNull()
 }
 

@@ -17,6 +17,7 @@ import codama.generated.token.types.*
  * @param destination The destination account.
  * @param authority The source account owner or its multisignature account.
  * @param amount Optional amount of lamports to transfer. If not provided, the instruction will unwrap all lamports in excess of rent exemption.
+ * @param authorityIsSigner Whether `authority` signs this instruction.
  */
 fun unwrapLamportsInstruction(
     source: SolanaPublicKey,
@@ -24,6 +25,7 @@ fun unwrapLamportsInstruction(
     authority: SolanaPublicKey,
     amount: ULong? = null,
     multiSigners: List<SolanaPublicKey> = emptyList(),
+    authorityIsSigner: Boolean = multiSigners.isEmpty(),
     programId: SolanaPublicKey = TokenProgram.PROGRAM_ID,
 ): TransactionInstruction {
     val w = DataWriter()
@@ -35,7 +37,7 @@ fun unwrapLamportsInstruction(
         buildList {
             add(AccountMeta(source, isSigner = false, isWritable = true))
             add(AccountMeta(destination, isSigner = false, isWritable = true))
-            add(AccountMeta(authority, isSigner = multiSigners.isEmpty(), isWritable = false))
+            add(AccountMeta(authority, isSigner = authorityIsSigner, isWritable = false))
             multiSigners.forEach { add(AccountMeta(it, isSigner = true, isWritable = false)) }
         },
         w.toByteArray(),

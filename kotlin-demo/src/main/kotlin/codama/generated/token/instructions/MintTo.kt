@@ -17,6 +17,7 @@ import codama.generated.token.types.*
  * @param token The account to mint tokens to.
  * @param mintAuthority The mint's minting authority or its multisignature account.
  * @param amount The amount of new tokens to mint.
+ * @param mintAuthorityIsSigner Whether `mintAuthority` signs this instruction.
  */
 fun mintToInstruction(
     mint: SolanaPublicKey,
@@ -24,6 +25,7 @@ fun mintToInstruction(
     mintAuthority: SolanaPublicKey,
     amount: ULong,
     multiSigners: List<SolanaPublicKey> = emptyList(),
+    mintAuthorityIsSigner: Boolean = multiSigners.isEmpty(),
     programId: SolanaPublicKey = TokenProgram.PROGRAM_ID,
 ): TransactionInstruction {
     val w = DataWriter()
@@ -34,7 +36,7 @@ fun mintToInstruction(
         buildList {
             add(AccountMeta(mint, isSigner = false, isWritable = true))
             add(AccountMeta(token, isSigner = false, isWritable = true))
-            add(AccountMeta(mintAuthority, isSigner = multiSigners.isEmpty(), isWritable = false))
+            add(AccountMeta(mintAuthority, isSigner = mintAuthorityIsSigner, isWritable = false))
             multiSigners.forEach { add(AccountMeta(it, isSigner = true, isWritable = false)) }
         },
         w.toByteArray(),
