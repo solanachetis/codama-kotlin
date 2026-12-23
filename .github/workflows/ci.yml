@@ -47,6 +47,25 @@ jobs:
         working-directory: kotlin-demo
         run: ./gradlew test
 
+  # What a new user does, on each system and with the oldest Node.js that Codama 2 accepts.
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.12.0
+          cache: npm
+
+      - run: npm ci
+      - run: npm test
+      - run: npm run try-package
+
   android-demo:
     runs-on: ubuntu-latest
     steps:

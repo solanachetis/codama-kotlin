@@ -1,6 +1,6 @@
 {
   "name": "codama-kotlin",
-  "version": "0.2.0",
+  "version": "0.2.0-rc.0",
   "description": "Codama renderer that generates typed Kotlin clients for Solana programs, for Android apps using web3-solana.",
   "license": "MIT",
   "type": "module",
@@ -14,12 +14,13 @@
     }
   },
   "bin": {
-    "codama-kotlin": "./dist/cli.js"
+    "codama-kotlin": "dist/cli.js"
   },
   "files": [
     "dist",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "CHANGELOG.md"
   ],
   "keywords": [
     "solana",
@@ -34,7 +35,7 @@
   ],
   "repository": {
     "type": "git",
-    "url": "https://github.com/solanachetis/codama-kotlin.git"
+    "url": "git+https://github.com/solanachetis/codama-kotlin.git"
   },
   "scripts": {
     "build": "tsc",
@@ -46,7 +47,8 @@
     "generate:seeds": "npm run build && node scripts/pda-seeds-idl.mjs idl/pda-seeds.json && node dist/cli.js generate idl/pda-seeds.json --out kotlin-demo/src/main/kotlin --package codama.generated.seeds",
     "generate:all": "npm run generate && npm run generate:squads && npm run generate:seeds && npm run generate:programs",
     "generate:programs": "npm run build && node scripts/generate-programs.mjs && node scripts/program-vectors.mjs kotlin-demo/src/test/kotlin/codama/generated/programs && node scripts/edge-cases.mjs",
-    "prepack": "npm run build"
+    "prepack": "npm run build",
+    "try-package": "npm run build && node scripts/try-package.mjs"
   },
   "dependencies": {
     "codama": "^2.0.0-rc.1"

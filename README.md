@@ -43,11 +43,14 @@ CI regenerates every client from its IDL on every push and asserts `git diff --e
 ## Quickstart
 
 ```bash
-npm install --save-dev codama@rc codama-kotlin
+npm install --save-dev codama@rc codama-kotlin@rc
 ```
 
 Version 0.2 reads **Codama 2** IDLs only and needs Node.js 22.12 or later. Codama 2 is still a release candidate, hence the
-`rc` tag. Convert a Codama 1.x IDL once with the official tool:
+`rc` tags: its final version is [planned for January 25, 2027 at the earliest](https://github.com/codama-idl/spec/issues/102).
+Coming from version 0.1? See [what changes](https://github.com/solanachetis/codama-kotlin/blob/main/CHANGELOG.md).
+
+Convert a Codama 1.x IDL once with the official tool:
 
 ```bash
 npm install --save-dev @codama/upgrade@rc
@@ -134,6 +137,7 @@ val ix = transferCheckedInstruction(
 npm ci
 npm run typecheck
 npm test              # TypeScript Codama Visitor & codegen tests
+npm run try-package   # Installs the package in an empty project and follows this README
 npm run generate:all  # Regenerate every client and the comparison tests
 
 cd kotlin-demo
@@ -175,10 +179,10 @@ src/                           TypeScript Codama Visitor renderer & CLI
   dataIo.ts                    Pure Kotlin DataWriter / DataReader (LE/BE + 128-bit)
 test/                          Node unit tests for the Codama visitor
 idl/                           Official SPL Token, Squads v4 (Anchor), and PDA seed IDLs
-scripts/                       Anchor->Codama conversion & official JS reference vectors
+scripts/                       Anchor->Codama conversion, official JS reference vectors & trial of the package
 kotlin-demo/                   Gradle project: generated clients & byte-for-byte test suite
 android-demo/                  Android / Seeker sample app signing Squads via MWA
-.github/workflows/ci.yml       Typecheck, visitor tests, regeneration diff check, JVM + Android builds
+.github/workflows/ci.yml       Typecheck, visitor tests, regeneration diff check, trial of the package, JVM + Android builds
 ```
 
 ---
