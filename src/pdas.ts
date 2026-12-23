@@ -9,32 +9,45 @@ interface SeedParam {
   docs?: readonly string[];
 }
 
+/** The kind of type each constant value is written with. */
+const SEED_TYPES: Record<string, string> = {
+  programIdValueNode: 'publicKeyTypeNode',
+  publicKeyValueNode: 'publicKeyTypeNode',
+  stringValueNode: 'stringTypeNode',
+  bytesValueNode: 'bytesTypeNode',
+  numberValueNode: 'numberTypeNode',
+};
+
+/** The bytes of a constant seed, or null when Kotlin cannot write them as its type says. */
+function constantSeedBytes(ctx: RenderContext, { type, value }: any): string | null {
+  let inner = type;
+  while (inner.kind === 'sizePrefixTypeNode' || inner.kind === 'fixedSizeTypeNode') {
+    // Another size would mean cutting or padding the value.
+    const fits = value.kind === 'bytesValueNode' && inner.type.kind === 'bytesTypeNode' && bytesHex(value)?.length === 2 * inner.size;
+    if (inner.kind === 'fixedSizeTypeNode' && !fits) return null;
+    inner = inner.type;
+  }
+  if (inner.kind !== SEED_TYPES[value.kind]) return null;
+  const literal = value.kind === 'programIdValueNode' ? 'programId' : valueLiteral(ctx, value, inner);
+  if (literal === null) return null;
+  // The size in front of a value is part of the seed too.
+  if (type.kind === 'sizePrefixTypeNode' || value.kind === 'numberValueNode') {
+    return `DataWriter().also { w -> ${writeStmts(ctx, type, literal, '').join('; ')} }.toByteArray()`;
+  }
+
+  if (value.kind === 'stringValueNode') return (type.encoding || 'utf8') === 'utf8' ? `${literal}.encodeToByteArray()` : null;
+  if (value.kind !== 'bytesValueNode') return `${literal}.bytes`;
+  if (value.encoding === 'utf8') return `${ktString(value.data)}.encodeToByteArray()`;
+  // Anchor seeds arrive as encoded bytes, but they are nearly always words: keep them readable.
+  const text = Buffer.from(bytesHex(value)!, 'hex').toString('latin1');
+  return /^[\x20-\x7e]+$/.test(text) ? `${ktString(text)}.encodeToByteArray()` : literal;
+}
+
 function seedBytes(ctx: RenderContext, seed: any, params: SeedParam[]): string {
   if (seed.kind === 'constantPdaSeedNode') {
-    const { type, value } = seed;
-    if (value.kind === 'programIdValueNode') return 'programId.bytes';
-    if (value.kind === 'stringValueNode' && type.kind === 'stringTypeNode' && (type.encoding || 'utf8') === 'utf8') {
-      return `${ktString(value.string)}.encodeToByteArray()`;
-    }
-    if (value.kind === 'bytesValueNode' && value.encoding === 'utf8') {
-      return `${ktString(value.data)}.encodeToByteArray()`;
-    }
-    if (value.kind === 'bytesValueNode') {
-      const data = bytesHex(value);
-      if (data !== null) {
-        // Anchor seeds arrive as encoded bytes, but they are nearly always words: keep them readable.
-        const text = Buffer.from(data, 'hex').toString('latin1');
-        return /^[\x20-\x7e]+$/.test(text) ? `${ktString(text)}.encodeToByteArray()` : `hex("${data}")`;
-      }
-    }
-    if (value.kind === 'publicKeyValueNode') {
-      return `SolanaPublicKey.from("${value.publicKey}").bytes`;
-    }
-    if (value.kind === 'numberValueNode' && type.kind === 'numberTypeNode') {
-      return `DataWriter().also { w -> ${writeStmts(ctx, type, valueLiteral(ctx, value, type) ?? '0', '').join('; ')} }.toByteArray()`;
-    }
-    ctx.unsupported.push(`constant PDA seed ${type.kind} = ${value.kind}`);
-    return 'TODO()';
+    const bytes = constantSeedBytes(ctx, seed);
+    if (bytes === null) ctx.unsupported.push(`constant PDA seed ${seed.type.kind} = ${seed.value.kind}`);
+    return bytes ?? 'TODO()';
   }
   if (seed.kind !== 'variablePdaSeedNode') {
     ctx.unsupported.push(`PDA seed ${seed.kind}`);

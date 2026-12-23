@@ -4,9 +4,9 @@
 // Usage: node scripts/pda-seeds-idl.mjs <out.json>
 import { writeFileSync } from 'node:fs';
 import {
-  bytesTypeNode, bytesValueNode, constantPdaSeedNode, constantPdaSeedNodeFromString, createFromRoot, numberTypeNode,
-  numberValueNode, pdaNode, programIdValueNode, programNode, publicKeyTypeNode, publicKeyValueNode, rootNode,
-  stringTypeNode, variablePdaSeedNode,
+  bytesTypeNode, bytesValueNode, constantPdaSeedNode, constantPdaSeedNodeFromString, createFromRoot, fixedSizeTypeNode,
+  numberTypeNode, numberValueNode, pdaNode, programIdValueNode, programNode, publicKeyTypeNode, publicKeyValueNode,
+  rootNode, sizePrefixTypeNode, stringTypeNode, stringValueNode, variablePdaSeedNode,
 } from 'codama';
 
 const out = process.argv[2];
@@ -18,6 +18,8 @@ const pdas = [
   pdaNode({ name: 'constantUtf8Bytes', seeds: [constantPdaSeedNode(bytesTypeNode(), bytesValueNode('utf8', 'héllo'))] }),
   pdaNode({ name: 'constantPublicKey', seeds: [constantPdaSeedNode(publicKeyTypeNode(), publicKeyValueNode('SysvarRent111111111111111111111111111111111'))] }),
   pdaNode({ name: 'constantNumber', seeds: [constantPdaSeedNode(numberTypeNode('u16', 'be'), numberValueNode(513))] }),
+  pdaNode({ name: 'constantPrefixedString', seeds: [constantPdaSeedNode(sizePrefixTypeNode(stringTypeNode('utf8'), numberTypeNode('u32')), stringValueNode('héllo'))] }),
+  pdaNode({ name: 'constantPrefixedBytes', seeds: [constantPdaSeedNode(sizePrefixTypeNode(fixedSizeTypeNode(bytesTypeNode(), 6), numberTypeNode('u16', 'be')), bytesValueNode('base16', 'deadbeef00ff'))] }),
   pdaNode({ name: 'programIdSeed', seeds: [constantPdaSeedNodeFromString('utf8', 'self'), constantPdaSeedNode(publicKeyTypeNode(), programIdValueNode())] }),
   pdaNode({ name: 'variableString', seeds: [variablePdaSeedNode('label', stringTypeNode('utf8'))] }),
   pdaNode({ name: 'variableBytes', seeds: [variablePdaSeedNode('raw', bytesTypeNode())] }),

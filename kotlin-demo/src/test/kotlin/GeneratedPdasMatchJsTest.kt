@@ -1,5 +1,7 @@
 import codama.generated.seeds.pdas.findConstantBytesPda
 import codama.generated.seeds.pdas.findConstantNumberPda
+import codama.generated.seeds.pdas.findConstantPrefixedBytesPda
+import codama.generated.seeds.pdas.findConstantPrefixedStringPda
 import codama.generated.seeds.pdas.findConstantPublicKeyPda
 import codama.generated.seeds.pdas.findConstantStringPda
 import codama.generated.seeds.pdas.findConstantUtf8BytesPda
@@ -69,7 +71,7 @@ class GeneratedPdasMatchJsTest {
     fun everyKindOfSeedMatchesKit() = runBlocking {
         val cases = Json.parseToJsonElement(javaClass.getResource("/vectors.json")!!.readText())
             .jsonObject["seedPdas"]!!.jsonArray.map { it.jsonObject }
-        assertEquals(12, cases.size)
+        assertEquals(14, cases.size)
         for (vector in cases) {
             val s = vector["seeds"]!!.jsonObject
             val pda = when (vector.str("pda")) {
@@ -78,6 +80,8 @@ class GeneratedPdasMatchJsTest {
                 "constantUtf8Bytes" -> findConstantUtf8BytesPda()
                 "constantPublicKey" -> findConstantPublicKeyPda()
                 "constantNumber" -> findConstantNumberPda()
+                "constantPrefixedString" -> findConstantPrefixedStringPda()
+                "constantPrefixedBytes" -> findConstantPrefixedBytesPda()
                 "programIdSeed" -> findProgramIdSeedPda()
                 "variableString" -> findVariableStringPda(s.str("label"))
                 "variableBytes" -> findVariableBytesPda(s.str("raw").chunked(2).map { it.toInt(16).toByte() }.toByteArray())

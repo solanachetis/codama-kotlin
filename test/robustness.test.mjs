@@ -95,6 +95,27 @@ describe('never wrong bytes in silence', () => {
     assert.match(file(files, 'Rich.kt'), /when \(val tag = r\.u16\(bigEndian = true\)\.toInt\(\)\)/);
   });
 
+  it('writes a constant PDA seed as its type says, or refuses it', () => {
+    const pda = (type, value) => render({ pdas: [{ kind: 'pdaNode', name: 'vault', seeds: [{ kind: 'constantPdaSeedNode', type, value }] }] });
+    const sized = (type, prefix) => ({ kind: 'sizePrefixTypeNode', type, prefix });
+    const fixed = (type, size) => ({ kind: 'fixedSizeTypeNode', type, size });
+    const string = { kind: 'stringTypeNode', encoding: 'utf8' };
+    const bytes = { kind: 'bytesTypeNode' };
+    const word = { kind: 'stringValueNode', string: 'vault' };
+    const four = { kind: 'bytesValueNode', encoding: 'base16', data: 'deadbeef' };
+    const code = (type, value) => file(pda(type, value), 'VaultPda.kt');
+
+    assert.match(code(sized(string, be16), word), /val (v\d+) = "vault"\.encodeToByteArray\(\); w\.u16\(w\.fits\(\1\.size, 65535\)\.toUShort\(\), bigEndian = true\); w\.bytes\(\1\)/);
+    assert.match(code(sized({ kind: 'publicKeyTypeNode' }, u8), { kind: 'programIdValueNode' }), /w\.bytes\(programId\.bytes\)[^\n]* w\.u8\(/);
+    assert.match(code(fixed(bytes, 4), four), /        hex\("deadbeef"\),/);
+    // Shorter or longer than its type: it would have to be padded or cut.
+    for (const size of [3, 5]) assert.throws(() => pda(fixed(bytes, size), four), /constant PDA seed fixedSizeTypeNode = bytesValueNode/);
+    assert.throws(() => pda(sized(fixed(bytes, 5), u8), four), /constant PDA seed sizePrefixTypeNode = bytesValueNode/);
+    assert.throws(() => pda(fixed(string, 32), word), /constant PDA seed fixedSizeTypeNode = stringValueNode/);
+    assert.throws(() => pda({ kind: 'sentinelTypeNode', type: bytes, sentinel: four }, four), /constant PDA seed sentinelTypeNode = bytesValueNode/);
+    assert.throws(() => pda(u8, four), /constant PDA seed numberTypeNode = bytesValueNode/);
+  });
+
   it('uses custom discriminators of enums with data, refuses them on plain enums', () => {
     const rich = file(render({ definedTypes: [defined('rich', { kind: 'enumTypeNode', size: u8, variants: [
       { kind: 'enumEmptyVariantTypeNode', name: 'none', discriminator: 4 },

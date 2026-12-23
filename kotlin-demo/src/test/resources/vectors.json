@@ -812,6 +812,20 @@
       "bump": 255
     },
     {
+      "id": "constantPrefixedString",
+      "pda": "constantPrefixedString",
+      "seeds": {},
+      "address": "k1BkNvh3NmL6fqP2UMSZVLsLVVQhbj51sj8xbaHRxH7",
+      "bump": 255
+    },
+    {
+      "id": "constantPrefixedBytes",
+      "pda": "constantPrefixedBytes",
+      "seeds": {},
+      "address": "CiqDa9JStb7gQJtsov9HnAqVJdTfbmZ7WoEup8nnmwBU",
+      "bump": 255
+    },
+    {
       "id": "programIdSeed",
       "pda": "programIdSeed",
       "seeds": {},

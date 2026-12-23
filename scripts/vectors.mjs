@@ -3,7 +3,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import {
-  getAddressDecoder, getAddressEncoder, getBase16Encoder, getI64Encoder, getProgramDerivedAddress, getU16Encoder,
+  addEncoderSizePrefix, fixEncoderSize, getAddressDecoder, getAddressEncoder, getBase16Encoder, getI64Encoder, getProgramDerivedAddress, getU16Encoder,
   getU32Encoder, getU64Encoder, getU8Encoder, getUtf8Encoder, createNoopSigner, some, none, AccountRole, Endian,
 } from '@solana/kit';
 import * as token from '@solana-program/token';
@@ -103,12 +103,19 @@ const numberEncoder = (t) => {
 };
 const constantBytes = (s) => {
   const v = s.value;
-  if (v.kind === 'programIdValueNode') return getAddressEncoder().encode(seedsIdl.program.publicKey);
-  if (v.kind === 'stringValueNode') return getUtf8Encoder().encode(v.string);
-  if (v.kind === 'bytesValueNode') return v.encoding === 'base16' ? getBase16Encoder().encode(v.data) : getUtf8Encoder().encode(v.data);
-  if (v.kind === 'publicKeyValueNode') return getAddressEncoder().encode(v.publicKey);
-  if (v.kind === 'numberValueNode') return numberEncoder(s.type).encode(v.number);
-  throw new Error(`no Kit encoder for ${v.kind}`);
+  const [encoder, value] = {
+    programIdValueNode: () => [getAddressEncoder(), seedsIdl.program.publicKey],
+    stringValueNode: () => [getUtf8Encoder(), v.string],
+    bytesValueNode: () => [v.encoding === 'base16' ? getBase16Encoder() : getUtf8Encoder(), v.data],
+    publicKeyValueNode: () => [getAddressEncoder(), v.publicKey],
+    numberValueNode: () => [numberEncoder(s.type), v.number],
+  }[v.kind]();
+  const sized = (type) => {
+    if (type.kind === 'sizePrefixTypeNode') return addEncoderSizePrefix(sized(type.type), numberEncoder(type.prefix));
+    if (type.kind === 'fixedSizeTypeNode') return fixEncoderSize(sized(type.type), type.size);
+    return encoder;
+  };
+  return sized(s.type).encode(value);
 };
 const variableBytes = (s, value) => {
   if (s.type.kind === 'publicKeyTypeNode') return getAddressEncoder().encode(value);
@@ -129,6 +136,8 @@ const seedPdas = await Promise.all([
   seedCase('constantUtf8Bytes', 'constantUtf8Bytes'),
   seedCase('constantPublicKey', 'constantPublicKey'),
   seedCase('constantNumber', 'constantNumber'),
+  seedCase('constantPrefixedString', 'constantPrefixedString'),
+  seedCase('constantPrefixedBytes', 'constantPrefixedBytes'),
   seedCase('programIdSeed', 'programIdSeed'),
   seedCase('variableString', 'variableString', { label: 'Seeker ✓ é' }),
   seedCase('variableStringEmpty', 'variableString', { label: '' }),
