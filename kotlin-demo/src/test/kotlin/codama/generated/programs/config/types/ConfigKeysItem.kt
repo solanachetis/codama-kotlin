@@ -20,7 +20,7 @@ data class ConfigKeysItem(
     companion object {
         internal fun read(r: DataReader): ConfigKeysItem {
             val f0 = SolanaPublicKey(r.bytes(32))
-            val f1 = (r.u8().toLong() != 0L)
+            val f1 = (r.u8().toLong() == 1L)
             return ConfigKeysItem(field0 = f0, field1 = f1)
         }
 

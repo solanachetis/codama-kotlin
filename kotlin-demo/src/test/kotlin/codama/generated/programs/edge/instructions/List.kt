@@ -20,6 +20,7 @@ fun listInstruction(
     fixed: SolanaPublicKey,
     elsewhere: SolanaPublicKey,
     unknown: SolanaPublicKey,
+    resolvedVault: SolanaPublicKey,
     w_: UByte,
     r_: UByte,
     v0_: String,
@@ -34,9 +35,9 @@ fun listInstruction(
     w.u8(1u)
     w.u8(w_)
     w.u8(r_)
-    val v4 = v0_.encodeToByteArray()
-    w.u8(w.fits(v4.size, 255).toUByte())
-    w.bytes(v4)
+    val v5 = v0_.encodeToByteArray()
+    w.u8(w.fits(v5.size, 255).toUByte())
+    w.bytes(v5)
     config.write(w)
     input.write(w)
     w.f64(scale, bigEndian = false)
@@ -51,6 +52,7 @@ fun listInstruction(
             add(AccountMeta(fixed, isSigner = false, isWritable = false))
             add(AccountMeta(elsewhere, isSigner = false, isWritable = false))
             add(AccountMeta(unknown, isSigner = false, isWritable = false))
+            add(AccountMeta(resolvedVault, isSigner = false, isWritable = false))
         },
         w.toByteArray(),
     )
@@ -63,6 +65,7 @@ suspend fun listInstructionAsync(
     owner: SolanaPublicKey,
     receiver: SolanaPublicKey,
     unknown: SolanaPublicKey,
+    resolvedVault: SolanaPublicKey,
     w_: UByte,
     r_: UByte,
     v0_: String,
@@ -76,17 +79,18 @@ suspend fun listInstructionAsync(
     scale: Double = 1.0,
     programId: SolanaPublicKey = EdgeProgram.PROGRAM_ID,
 ): TransactionInstruction {
-    val resolvedVault = vault ?: findVaultPda(owner = owner, programId = programId)
+    val resolvedVault_ = vault ?: findVaultPda(owner = owner, programId = programId)
     val resolvedNumbered = numbered ?: findNumberedPda(index = 7u, programId = programId)
     val resolvedFixed = fixed ?: findFixedPda()
     val resolvedElsewhere = elsewhere ?: findVaultPda(owner = owner, programId = receiver)
     return listInstruction(
         owner = owner,
-        vault = resolvedVault,
+        vault = resolvedVault_,
         numbered = resolvedNumbered,
         fixed = resolvedFixed,
         elsewhere = resolvedElsewhere,
         unknown = unknown,
+        resolvedVault = resolvedVault,
         w_ = w_,
         r_ = r_,
         v0_ = v0_,

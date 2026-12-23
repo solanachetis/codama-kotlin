@@ -307,6 +307,7 @@ describe('Codama 2: refused instead of guessed', () => {
     const text = { kind: 'stringTypeNode', encoding: 'utf8' };
     typeRefused({ ...text, transforms: [sizePrefix(int('u32')), fixedSize(36)] }, /fixed size of sizePrefixTransformNode/);
     typeRefused({ ...text, transforms: [fixedSize(36)] }, /fixed size of stringTypeNode/);
+    typeRefused({ ...text, encoding: 'base58', transforms: [sizePrefix(int('u32'))] }, /string encoding "base58"/);
     typeRefused({ ...u8, transforms: [fixedSize(4)] }, /fixed size of integerTypeNode/);
     refused({ definedTypes: [defined('point', struct()), defined('box', struct(field('at', { ...link('point'), transforms: [fixedSize(8)] })))] }, /fixed size of definedTypeLinkNode/);
     // The class of the shared type would not have the bytes of the type.
@@ -317,8 +318,10 @@ describe('Codama 2: refused instead of guessed', () => {
   });
 
   it('names that are the same once in Kotlin', () => {
-    refused({ definedTypes: [defined('getURL', u8), defined('get_url', struct())] }, /two definedTypeNode named getUrl \(getURL, get_url\)/);
-    refused({ instructions: [instruction('go', { data: struct(field('a_b', u8), field('aB', u8)) })] }, /two structFieldTypeNode named aB \(a_b, aB\)/);
+    refused({ definedTypes: [defined('getURL', u8), defined('get_url', struct())] }, /two definedTypeNode named getUrl \(getURL, get_url\)$/);
+    refused({ instructions: [instruction('go', { data: struct(field('a_b', u8), field('aB', u8)) })] }, /two structFieldTypeNode named aB \(a_b, aB\) in go$/);
+    const twice = { kind: 'pdaNode', identifier: 'curve', seeds: ['mint', 'mint'].map((identifier) => ({ kind: 'variablePdaSeedNode', identifier, type: publicKey })) };
+    refused({ instructions: [instruction('migrate', { accounts: [account('vault', { defaultValue: { kind: 'pdaValueNode', pda: twice } })] })] }, /named mint \(mint, mint\) in migrate\.vault\.curve$/);
     refused({ errors: [{ kind: 'errorNode', identifier: 'bad', code: 1, message: '' }, { kind: 'errorNode', identifier: 'Bad', code: 2, message: '' }] }, /two errorNode named bad/);
     // Links are not names: the same one may come twice.
     const pair = file(render({ definedTypes: [defined('point', struct()), defined('line', { kind: 'tupleTypeNode', items: [link('point'), link('point')] })] }), 'Line.kt');

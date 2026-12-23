@@ -41,7 +41,7 @@ data class Multisig(
         internal fun read(r: DataReader): Multisig {
             val f0 = r.u8()
             val f1 = r.u8()
-            val f2 = (r.u8().toLong() != 0L)
+            val f2 = (r.u8().toLong() == 1L)
             val f3 = List(11) { SolanaPublicKey(r.bytes(32)) }
             return Multisig(m = f0, n = f1, isInitialized = f2, signers = f3)
         }

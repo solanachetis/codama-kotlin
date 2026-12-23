@@ -69,17 +69,18 @@ sealed class AssociatedTokenAccountInstruction {
 
 /**
  * Decodes [instruction] if it belongs to the program (by default [AssociatedTokenAccountProgram.PROGRAM_ID]) and its data
- * starts with the discriminator of one of its instructions, else returns null. Every data byte must be read and
- * there must be enough accounts, so a lucky prefix is not enough. Accounts that the IDL does not name are ignored, and
- * signer or writable flags that differ from the IDL are not reported: check [instruction] itself for those.
+ * starts with the discriminator of one of its instructions, else returns null. What was read must give back the same
+ * data bytes and there must be enough accounts, so a lucky prefix is not enough. Accounts that the IDL does not name are
+ * ignored, and signer or writable flags that differ from the IDL are not reported: check [instruction] itself for those.
  */
 fun parseAssociatedTokenAccountInstruction(
     instruction: TransactionInstruction,
     programId: SolanaPublicKey = AssociatedTokenAccountProgram.PROGRAM_ID,
 ): AssociatedTokenAccountInstruction? {
     if (!instruction.programId.bytes.contentEquals(programId.bytes)) return null
-    for (parse in PARSERS) parse(instruction.data, instruction.accounts, programId)?.let { return it }
-    return null
+    val parsed = PARSERS.firstNotNullOfOrNull { parse -> parse(instruction.data, instruction.accounts, programId) } ?: return null
+    val sameData = runCatching { parsed.toInstruction(programId).data.contentEquals(instruction.data) }.getOrDefault(false)
+    return parsed.takeIf { sameData }
 }
 
 private val PARSERS: List<(ByteArray, List<AccountMeta>, SolanaPublicKey) -> AssociatedTokenAccountInstruction?> = listOf(

@@ -18,7 +18,7 @@ data class ProposalVoteArgs(
 
     companion object {
         internal fun read(r: DataReader): ProposalVoteArgs {
-            val f0 = (if (r.u8().toLong() == 0L) { null } else r.bytes(r.u32(bigEndian = false).toInt()).decodeToString(throwOnInvalidSequence = true))
+            val f0 = when (val tag = r.u8().toInt()) { 0 -> null; 1 -> r.bytes(r.u32(bigEndian = false).toInt()).decodeToString(throwOnInvalidSequence = true); else -> error("wrong option tag $tag") }
             return ProposalVoteArgs(memo = f0)
         }
 

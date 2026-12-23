@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { createFromRoot } from 'codama';
 import * as lib from "../dist/index.js";
 import { getRenderMapVisitor, renderVisitor } from '../dist/index.js';
+import { constantHex } from '../dist/types.js';
 
 const u8 = { kind: 'integerTypeNode', format: 'u8', endian: 'le' };
 const link = (identifier) => ({ kind: 'definedTypeLinkNode', identifier });
@@ -43,6 +44,55 @@ describe('real-world IDLs', () => {
     const code = file(files, 'Pay.kt');
     assert.match(code, /    payer: SolanaPublicKey,/);
     assert.match(code, /    owner: SolanaPublicKey = payer,/);
+  });
+
+  it('never leaves out in silence an optional account that has a default', () => {
+    const optional = (identifier, rest) => account(identifier, { isOptional: true, ...rest });
+    const code = file(render({ instructions: [{ kind: 'instructionNode', identifier: 'pay', accounts: [
+      optional('payer', { defaultValue: { kind: 'payerValueNode' } }),
+      optional('found', { plugins: [{ kind: 'pluginNode', namespace: 'codama.resolver', payload: {} }] }),
+      optional('plain'),
+    ] }] }), 'Pay.kt');
+    assert.match(code, /    payer: SolanaPublicKey\?,/);
+    assert.match(code, /    found: SolanaPublicKey\?,/);
+    assert.match(code, /    plain: SolanaPublicKey\? = null,/);
+  });
+
+  it('asks for a value that custom code finds, even when the IDL has one', () => {
+    const plugins = [{ kind: 'pluginNode', namespace: 'codama.resolver', payload: { name: 'find' } }];
+    const code = file(render({ instructions: [{ kind: 'instructionNode', identifier: 'pay', data: struct(field('fee', u8, { defaultValue: { kind: 'integerValueNode', value: '9' }, plugins })) }] }), 'Pay.kt');
+    assert.match(code, /    fee: UByte,/);
+  });
+
+  it('tells which instructions have nothing that marks their data', () => {
+    const tag = field('tag', u8, { defaultValue: { kind: 'integerValueNode', value: '1' }, defaultValueStrategy: 'omitted' });
+    const instructions = [['marked', tag], ['bare', field('x', u8)]].map(([identifier, f]) => ({ kind: 'instructionNode', identifier, data: struct(f) }));
+    assert.match(file(render({ instructions }), 'DemoInstruction.kt'), /Nothing marks the data of bare: it may look like another instruction\./);
+  });
+
+  it('knows the bytes of every constant it writes', () => {
+    const int = (format, endian = 'le') => ({ kind: 'numberTypeNode', format, endian });
+    const number = (n) => ({ kind: 'numberValueNode', number: n });
+    const option = (item, fixed = false) => ({ kind: 'optionTypeNode', item, prefix: int('u8'), fixed });
+    const text = { kind: 'sizePrefixTypeNode', type: { kind: 'stringTypeNode' }, prefix: int('u16', 'be') };
+    const word = { kind: 'stringValueNode', string: 'hé' };
+    for (const [type, value, hex] of [
+      [int('i16'), number('-2'), 'feff'],
+      [int('u32', 'be'), number('258'), '00000102'],
+      [int('i128'), number('-1'), 'ff'.repeat(16)],
+      [int('shortU16'), number('127'), '7f'],
+      [int('shortU16'), number('300'), 'ac02'],
+      [int('shortU16'), number('65535'), 'ffff03'],
+      [int('f32'), number('1.5'), '0000c03f'],
+      [int('f64', 'be'), number('-2'), 'c000000000000000'],
+      [{ kind: 'booleanTypeNode', size: int('u16') }, { kind: 'booleanValueNode', boolean: true }, '0100'],
+      [{ kind: 'publicKeyTypeNode' }, { kind: 'publicKeyValueNode', publicKey: '11111111111111111111111111111112' }, `${'00'.repeat(31)}01`],
+      [text, word, '000368c3a9'],
+      [option(text), word, '01000368c3a9'],
+      [option(int('u32')), { kind: 'noneValueNode' }, '00'],
+      [option(int('u32'), true), { kind: 'noneValueNode' }, '0000000000'],
+      [int('u8'), word, null],
+    ]) assert.equal(constantHex({ unsupported: [] }, type, value), hex);
   });
 
   it('does not default an account to one declared after it', () => {
@@ -227,13 +277,54 @@ describe('refused instead of guessed', () => {
     refused({ definedTypes: [defined('holder', struct(field('x', u8, { defaultValue: { kind: 'payerValueNode' }, defaultValueStrategy: 'omitted' })))] }, 'constant payerValueNode');
   });
 
+  it('constants that would not be written as the IDL says', () => {
+    const bytes = (size, data) => [{ kind: 'bytesTypeNode', transforms: [{ kind: 'fixedSizeTransformNode', size }] }, { defaultValue: { kind: 'bytesValueNode', encoding: 'base16', data }, defaultValueStrategy: 'omitted' }];
+    refused({ instructions: [{ kind: 'instructionNode', identifier: 'go', data: struct(field('tag', ...bytes(8, '01020304'))) }] }, 'bytes value of 4 bytes for a fixed size of 8');
+    const version = field('version', u8, { defaultValue: { kind: 'integerValueNode', value: '7' }, defaultValueStrategy: 'omitted' });
+    refused({ definedTypes: [defined('act', { kind: 'enumTypeNode', size: u8, variants: [{ kind: 'enumVariantTypeNode', identifier: 'go', data: struct(version, field('x', u8)) }] })] }, 'constant in an enum variant');
+  });
+
+  it('a constant that does not fit its type or its size', () => {
+    const fixed = { kind: 'bytesTypeNode', transforms: [{ kind: 'fixedSizeTransformNode', size: 8 }] };
+    const go = (type, defaultValue) => ({ instructions: [{ kind: 'instructionNode', identifier: 'go', data: struct(field('tag', type, { defaultValue, defaultValueStrategy: 'omitted' })) }] });
+    refused(go({ kind: 'optionTypeNode', item: fixed, prefix: u8 }, { kind: 'bytesValueNode', encoding: 'base16', data: '01020304' }), 'bytes value of 4 bytes for a fixed size of 8');
+    refused(go(u8, { kind: 'booleanValueNode', boolean: true }), 'constant booleanValueNode');
+    refused(go({ kind: 'bytesTypeNode' }, { kind: 'stringValueNode', string: 'go' }), 'constant stringValueNode for a bytesTypeNode');
+  });
+
+  it('constants that get the same name', () => {
+    const variants = ['a_b_c', 'a_bc'].map((identifier) => ({ kind: 'enumVariantTypeNode', identifier }));
+    refused({ definedTypes: [defined('letters', { kind: 'enumTypeNode', size: u8, variants })] }, 'two constants named A_BC');
+    const size = field('size', u8, { defaultValue: { kind: 'integerValueNode', value: '7' }, defaultValueStrategy: 'omitted' });
+    refused({ accounts: [{ kind: 'accountNode', identifier: 'box', size: 1, data: struct(size) }] }, 'two constants named SIZE');
+  });
+
+  it('addresses it could compute wrong', () => {
+    const publicKey = { kind: 'publicKeyTypeNode' };
+    const other = { kind: 'programNode', identifier: 'other', publicKey: '11111111111111111111111111111111', version: '0.1.0' };
+    const seed = (identifier, type) => ({ kind: 'variablePdaSeedNode', identifier, type });
+    const pda = (identifier, seeds, rest = {}) => ({ kind: 'pdaNode', identifier, seeds, ...rest });
+    const both = { ...root({ definedTypes: [defined('side', u8)] }), additionalPrograms: [{ ...other, definedTypes: [defined('side', publicKey)], pdas: [pda('book', [seed('side', link('side'))])] }] };
+    assert.throws(() => createFromRoot(both).accept(getRenderMapVisitor({ packageName: 'demo' })), /PDA other\.book: its seeds use a type of the other program/);
+    const itself = { kind: 'constantPdaSeedNode', type: publicKey, value: { kind: 'programIdValueNode' } };
+    refused({ pdas: [pda('vault', [itself], { programId: 'SysvarRent111111111111111111111111111111111' })] }, 'PDA vault: a seed that is the program ID');
+    render({ pdas: [pda('vault', [itself])] });
+    // Here both programs are the same one.
+    render({ pdas: [pda('vault', [itself], { programId: root({}).program.publicKey })] });
+    refused({ pdas: [pda('vault', [seed('program_id', publicKey)])] }, 'seed named programId');
+    refused({ instructions: [{ kind: 'instructionNode', identifier: 'go', accounts: [account('program_id')] }] }, 'account named programId');
+  });
+
   it('names and addresses that are not names and addresses', () => {
     refused({ definedTypes: [defined('../../../../Escape', struct())] }, 'Escape');
     refused({ publicKey: '' }, 'address ""');
+    // Base58 letters, but 24 bytes.
+    refused({ publicKey: 'z'.repeat(32) }, 'address "zzz');
     refused({ definedTypes: [defined('string', struct())] }, 'named string');
     // Two names, but one file on Windows and Mac.
     refused({ definedTypes: [defined('foobar', struct()), defined('fooBar', struct())] }, 'two generated files');
     assert.throws(() => createFromRoot(root({})).accept(getRenderMapVisitor({ packageName: '../up' })), /not a Kotlin package name/);
+    assert.throws(() => createFromRoot(root({})).accept(getRenderMapVisitor({ packageName: 'com.example.in.app' })), /not a Kotlin package name/);
   });
 });
 

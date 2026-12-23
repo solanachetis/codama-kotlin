@@ -147,17 +147,18 @@ sealed class SystemInstruction {
 
 /**
  * Decodes [instruction] if it belongs to the program (by default [SystemProgram.PROGRAM_ID]) and its data
- * starts with the discriminator of one of its instructions, else returns null. Every data byte must be read and
- * there must be enough accounts, so a lucky prefix is not enough. Accounts that the IDL does not name are ignored, and
- * signer or writable flags that differ from the IDL are not reported: check [instruction] itself for those.
+ * starts with the discriminator of one of its instructions, else returns null. What was read must give back the same
+ * data bytes and there must be enough accounts, so a lucky prefix is not enough. Accounts that the IDL does not name are
+ * ignored, and signer or writable flags that differ from the IDL are not reported: check [instruction] itself for those.
  */
 fun parseSystemInstruction(
     instruction: TransactionInstruction,
     programId: SolanaPublicKey = SystemProgram.PROGRAM_ID,
 ): SystemInstruction? {
     if (!instruction.programId.bytes.contentEquals(programId.bytes)) return null
-    for (parse in PARSERS) parse(instruction.data, instruction.accounts, programId)?.let { return it }
-    return null
+    val parsed = PARSERS.firstNotNullOfOrNull { parse -> parse(instruction.data, instruction.accounts, programId) } ?: return null
+    val sameData = runCatching { parsed.toInstruction(programId).data.contentEquals(instruction.data) }.getOrDefault(false)
+    return parsed.takeIf { sameData }
 }
 
 private val PARSERS: List<(ByteArray, List<AccountMeta>, SolanaPublicKey) -> SystemInstruction?> = listOf(
@@ -229,7 +230,7 @@ private fun parseCreateAccountWithSeed(ixData: ByteArray, metas: List<AccountMet
     return runCatching {
         val r = DataReader(ixData, CREATE_ACCOUNT_WITH_SEED_DISCRIMINATOR.size)
         val base = SolanaPublicKey(r.bytes(32))
-        val seed = r.bytes(Math.toIntExact(r.u64(bigEndian = false).toLong())).decodeToString(throwOnInvalidSequence = true)
+        val seed = r.bytes(java.lang.Math.toIntExact(r.u64(bigEndian = false).toLong())).decodeToString(throwOnInvalidSequence = true)
         val amount = r.u64(bigEndian = false)
         val space = r.u64(bigEndian = false)
         val programAddress = SolanaPublicKey(r.bytes(32))
@@ -321,7 +322,7 @@ private fun parseAllocateWithSeed(ixData: ByteArray, metas: List<AccountMeta>, i
     return runCatching {
         val r = DataReader(ixData, ALLOCATE_WITH_SEED_DISCRIMINATOR.size)
         val base = SolanaPublicKey(r.bytes(32))
-        val seed = r.bytes(Math.toIntExact(r.u64(bigEndian = false).toLong())).decodeToString(throwOnInvalidSequence = true)
+        val seed = r.bytes(java.lang.Math.toIntExact(r.u64(bigEndian = false).toLong())).decodeToString(throwOnInvalidSequence = true)
         val space = r.u64(bigEndian = false)
         val programAddress = SolanaPublicKey(r.bytes(32))
         val newAccount = metas[0].publicKey
@@ -338,7 +339,7 @@ private fun parseAssignWithSeed(ixData: ByteArray, metas: List<AccountMeta>, ixP
     return runCatching {
         val r = DataReader(ixData, ASSIGN_WITH_SEED_DISCRIMINATOR.size)
         val base = SolanaPublicKey(r.bytes(32))
-        val seed = r.bytes(Math.toIntExact(r.u64(bigEndian = false).toLong())).decodeToString(throwOnInvalidSequence = true)
+        val seed = r.bytes(java.lang.Math.toIntExact(r.u64(bigEndian = false).toLong())).decodeToString(throwOnInvalidSequence = true)
         val programAddress = SolanaPublicKey(r.bytes(32))
         val account = metas[0].publicKey
         val baseAccount = metas[1].publicKey
@@ -354,7 +355,7 @@ private fun parseTransferSolWithSeed(ixData: ByteArray, metas: List<AccountMeta>
     return runCatching {
         val r = DataReader(ixData, TRANSFER_SOL_WITH_SEED_DISCRIMINATOR.size)
         val amount = r.u64(bigEndian = false)
-        val fromSeed = r.bytes(Math.toIntExact(r.u64(bigEndian = false).toLong())).decodeToString(throwOnInvalidSequence = true)
+        val fromSeed = r.bytes(java.lang.Math.toIntExact(r.u64(bigEndian = false).toLong())).decodeToString(throwOnInvalidSequence = true)
         val fromOwner = SolanaPublicKey(r.bytes(32))
         val source = metas[0].publicKey
         val baseAccount = metas[1].publicKey

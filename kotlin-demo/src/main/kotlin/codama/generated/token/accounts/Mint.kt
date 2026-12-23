@@ -47,11 +47,11 @@ data class Mint(
         const val SIZE: Int = 82
 
         internal fun read(r: DataReader): Mint {
-            val f0 = (if (r.u32(bigEndian = false).toLong() == 0L) { r.skip(32); null } else SolanaPublicKey(r.bytes(32)))
+            val f0 = when (val tag = r.u32(bigEndian = false).toInt()) { 0 -> { r.skip(32); null }; 1 -> SolanaPublicKey(r.bytes(32)); else -> error("wrong option tag $tag") }
             val f1 = r.u64(bigEndian = false)
             val f2 = r.u8()
-            val f3 = (r.u8().toLong() != 0L)
-            val f4 = (if (r.u32(bigEndian = false).toLong() == 0L) { r.skip(32); null } else SolanaPublicKey(r.bytes(32)))
+            val f3 = (r.u8().toLong() == 1L)
+            val f4 = when (val tag = r.u32(bigEndian = false).toInt()) { 0 -> { r.skip(32); null }; 1 -> SolanaPublicKey(r.bytes(32)); else -> error("wrong option tag $tag") }
             return Mint(mintAuthority = f0, supply = f1, decimals = f2, isInitialized = f3, freezeAuthority = f4)
         }
 

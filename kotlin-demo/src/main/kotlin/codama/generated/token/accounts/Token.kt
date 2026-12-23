@@ -68,11 +68,11 @@ data class Token(
             val f0 = SolanaPublicKey(r.bytes(32))
             val f1 = SolanaPublicKey(r.bytes(32))
             val f2 = r.u64(bigEndian = false)
-            val f3 = (if (r.u32(bigEndian = false).toLong() == 0L) { r.skip(32); null } else SolanaPublicKey(r.bytes(32)))
+            val f3 = when (val tag = r.u32(bigEndian = false).toInt()) { 0 -> { r.skip(32); null }; 1 -> SolanaPublicKey(r.bytes(32)); else -> error("wrong option tag $tag") }
             val f4 = AccountState.entries[r.u8().toInt()]
-            val f5 = (if (r.u32(bigEndian = false).toLong() == 0L) { r.skip(8); null } else r.u64(bigEndian = false))
+            val f5 = when (val tag = r.u32(bigEndian = false).toInt()) { 0 -> { r.skip(8); null }; 1 -> r.u64(bigEndian = false); else -> error("wrong option tag $tag") }
             val f6 = r.u64(bigEndian = false)
-            val f7 = (if (r.u32(bigEndian = false).toLong() == 0L) { r.skip(32); null } else SolanaPublicKey(r.bytes(32)))
+            val f7 = when (val tag = r.u32(bigEndian = false).toInt()) { 0 -> { r.skip(32); null }; 1 -> SolanaPublicKey(r.bytes(32)); else -> error("wrong option tag $tag") }
             return Token(mint = f0, owner = f1, amount = f2, delegate = f3, state = f4, isNative = f5, delegatedAmount = f6, closeAuthority = f7)
         }
 

@@ -24,6 +24,7 @@ sealed class EdgeInstruction {
         val fixed: SolanaPublicKey,
         val elsewhere: SolanaPublicKey,
         val unknown: SolanaPublicKey,
+        val resolvedVault: SolanaPublicKey,
         val w_: UByte,
         val r_: UByte,
         val v0_: String,
@@ -31,7 +32,7 @@ sealed class EdgeInstruction {
         val input: codama.generated.programs.edge.types.EdgeInstruction,
         val scale: Double,
     ) : EdgeInstruction() {
-        override fun toInstruction(programId: SolanaPublicKey): TransactionInstruction = listInstruction(owner = owner, maybe = maybe, vault = vault, receiver = receiver, numbered = numbered, fixed = fixed, elsewhere = elsewhere, unknown = unknown, w_ = w_, r_ = r_, v0_ = v0_, config = config, input = input, scale = scale, programId = programId)
+        override fun toInstruction(programId: SolanaPublicKey): TransactionInstruction = listInstruction(owner = owner, maybe = maybe, vault = vault, receiver = receiver, numbered = numbered, fixed = fixed, elsewhere = elsewhere, unknown = unknown, resolvedVault = resolvedVault, w_ = w_, r_ = r_, v0_ = v0_, config = config, input = input, scale = scale, programId = programId)
     }
 
     data class Transfer(
@@ -41,26 +42,85 @@ sealed class EdgeInstruction {
     ) : EdgeInstruction() {
         override fun toInstruction(programId: SolanaPublicKey): TransactionInstruction = transferInstruction(owner = owner, rawAmount = rawAmount, config = config, programId = programId)
     }
+
+    data class Choose(
+        val owner: SolanaPublicKey,
+        val payer: SolanaPublicKey?,
+        val copy: SolanaPublicKey?,
+        val programIdArg: SolanaPublicKey,
+        val flags: Flags,
+    ) : EdgeInstruction() {
+        override fun toInstruction(programId: SolanaPublicKey): TransactionInstruction = chooseInstruction(owner = owner, payer = payer, copy = copy, programIdArg = programIdArg, flags = flags, programId = programId)
+    }
+
+    data class Either(
+        val owner: SolanaPublicKey,
+        val maybe: SolanaPublicKey?,
+        val maybeIsSigner: Boolean,
+    ) : EdgeInstruction() {
+        override fun toInstruction(programId: SolanaPublicKey): TransactionInstruction = eitherInstruction(owner = owner, maybe = maybe, maybeIsSigner = maybeIsSigner, programId = programId)
+    }
+
+    data class Buy(
+        val x: UByte,
+    ) : EdgeInstruction() {
+        override fun toInstruction(programId: SolanaPublicKey): TransactionInstruction = buyInstruction(x = x, programId = programId)
+    }
+
+    data class Sell(
+        val x: UByte,
+    ) : EdgeInstruction() {
+        override fun toInstruction(programId: SolanaPublicKey): TransactionInstruction = sellInstruction(x = x, programId = programId)
+    }
+
+    data class Open(
+        val x: UByte,
+    ) : EdgeInstruction() {
+        override fun toInstruction(programId: SolanaPublicKey): TransactionInstruction = openInstruction(x = x, programId = programId)
+    }
+
+    data class Close(
+        val x: UByte,
+    ) : EdgeInstruction() {
+        override fun toInstruction(programId: SolanaPublicKey): TransactionInstruction = closeInstruction(x = x, programId = programId)
+    }
+
+    data class Compact(
+        val x: UByte,
+    ) : EdgeInstruction() {
+        override fun toInstruction(programId: SolanaPublicKey): TransactionInstruction = compactInstruction(x = x, programId = programId)
+    }
 }
 
 /**
  * Decodes [instruction] if it belongs to the program (by default [EdgeProgram.PROGRAM_ID]) and its data
- * starts with the discriminator of one of its instructions, else returns null. Every data byte must be read and
- * there must be enough accounts, so a lucky prefix is not enough. Accounts that the IDL does not name are ignored, and
- * signer or writable flags that differ from the IDL are not reported: check [instruction] itself for those.
+ * starts with the discriminator of one of its instructions, else returns null. What was read must give back the same
+ * data bytes and there must be enough accounts, so a lucky prefix is not enough. Accounts that the IDL does not name are
+ * ignored, and signer or writable flags that differ from the IDL are not reported: check [instruction] itself for those.
+ *
+ * Not recognized (no leading discriminator or one that starts like another, several remaining-account lists, or left-out
+ * optional accounts that would be ambiguous): wide, narrow, twin, word, number.
  */
 fun parseEdgeInstruction(
     instruction: TransactionInstruction,
     programId: SolanaPublicKey = EdgeProgram.PROGRAM_ID,
 ): EdgeInstruction? {
     if (!instruction.programId.bytes.contentEquals(programId.bytes)) return null
-    for (parse in PARSERS) parse(instruction.data, instruction.accounts, programId)?.let { return it }
-    return null
+    val parsed = PARSERS.firstNotNullOfOrNull { parse -> parse(instruction.data, instruction.accounts, programId) } ?: return null
+    val sameData = runCatching { parsed.toInstruction(programId).data.contentEquals(instruction.data) }.getOrDefault(false)
+    return parsed.takeIf { sameData }
 }
 
 private val PARSERS: List<(ByteArray, List<AccountMeta>, SolanaPublicKey) -> EdgeInstruction?> = listOf(
     ::parseList,
     ::parseTransfer,
+    ::parseChoose,
+    ::parseEither,
+    ::parseBuy,
+    ::parseSell,
+    ::parseOpen,
+    ::parseClose,
+    ::parseCompact,
 )
 
 private fun ByteArray.startsWithBytes(prefix: ByteArray) = size >= prefix.size && copyOfRange(0, prefix.size).contentEquals(prefix)
@@ -68,7 +128,7 @@ private fun ByteArray.startsWithBytes(prefix: ByteArray) = size >= prefix.size &
 private val LIST_DISCRIMINATOR = DataWriter().also { w -> w.u8(1u) }.toByteArray()
 
 private fun parseList(ixData: ByteArray, metas: List<AccountMeta>, ixProgramId: SolanaPublicKey): EdgeInstruction.List? {
-    if (!ixData.startsWithBytes(LIST_DISCRIMINATOR) || metas.size < 8) return null
+    if (!ixData.startsWithBytes(LIST_DISCRIMINATOR) || metas.size < 9) return null
     return runCatching {
         val r = DataReader(ixData, LIST_DISCRIMINATOR.size)
         val w_ = r.u8()
@@ -85,8 +145,9 @@ private fun parseList(ixData: ByteArray, metas: List<AccountMeta>, ixProgramId: 
         val fixed = metas[5].publicKey
         val elsewhere = metas[6].publicKey
         val unknown = metas[7].publicKey
+        val resolvedVault = metas[8].publicKey
         if (r.hasRemaining()) return null
-        EdgeInstruction.List(owner = owner, maybe = maybe, vault = vault, receiver = receiver, numbered = numbered, fixed = fixed, elsewhere = elsewhere, unknown = unknown, w_ = w_, r_ = r_, v0_ = v0_, config = config, input = input, scale = scale)
+        EdgeInstruction.List(owner = owner, maybe = maybe, vault = vault, receiver = receiver, numbered = numbered, fixed = fixed, elsewhere = elsewhere, unknown = unknown, resolvedVault = resolvedVault, w_ = w_, r_ = r_, v0_ = v0_, config = config, input = input, scale = scale)
     }.getOrNull()
 }
 
@@ -101,5 +162,95 @@ private fun parseTransfer(ixData: ByteArray, metas: List<AccountMeta>, ixProgram
         val owner = metas[0].publicKey
         if (r.hasRemaining()) return null
         EdgeInstruction.Transfer(owner = owner, rawAmount = rawAmount, config = config)
+    }.getOrNull()
+}
+
+private val CHOOSE_DISCRIMINATOR = DataWriter().also { w -> w.u8(3u) }.toByteArray()
+
+private fun parseChoose(ixData: ByteArray, metas: List<AccountMeta>, ixProgramId: SolanaPublicKey): EdgeInstruction.Choose? {
+    if (!ixData.startsWithBytes(CHOOSE_DISCRIMINATOR) || metas.size < 3) return null
+    return runCatching {
+        val r = DataReader(ixData, CHOOSE_DISCRIMINATOR.size)
+        val programIdArg = SolanaPublicKey(r.bytes(32))
+        val flags = DataReader(r.bytes(r.u8().toInt())).let { r -> Flags.read(r) }
+        val owner = metas[0].publicKey
+        val payer = metas[1].publicKey.takeUnless { it.bytes.contentEquals(ixProgramId.bytes) }
+        val copy = metas[2].publicKey.takeUnless { it.bytes.contentEquals(ixProgramId.bytes) }
+        if (r.hasRemaining()) return null
+        EdgeInstruction.Choose(owner = owner, payer = payer, copy = copy, programIdArg = programIdArg, flags = flags)
+    }.getOrNull()
+}
+
+private val EITHER_DISCRIMINATOR = DataWriter().also { w -> w.u8(4u) }.toByteArray()
+
+private fun parseEither(ixData: ByteArray, metas: List<AccountMeta>, ixProgramId: SolanaPublicKey): EdgeInstruction.Either? {
+    if (!ixData.startsWithBytes(EITHER_DISCRIMINATOR) || metas.size < 1) return null
+    return runCatching {
+        val r = DataReader(ixData, EITHER_DISCRIMINATOR.size)
+        val owner = metas[0].publicKey
+        val maybe = metas.getOrNull(1)?.publicKey
+        val maybeIsSigner = metas.getOrNull(1)?.isSigner ?: true
+        if (r.hasRemaining()) return null
+        EdgeInstruction.Either(owner = owner, maybe = maybe, maybeIsSigner = maybeIsSigner)
+    }.getOrNull()
+}
+
+private val BUY_DISCRIMINATOR = DataWriter().also { w -> val v9 = hex("0601"); require(v9.size == 2) { "expected 2 bytes" }; w.bytes(v9) }.toByteArray()
+
+private fun parseBuy(ixData: ByteArray, metas: List<AccountMeta>, ixProgramId: SolanaPublicKey): EdgeInstruction.Buy? {
+    if (!ixData.startsWithBytes(BUY_DISCRIMINATOR) || metas.size < 0) return null
+    return runCatching {
+        val r = DataReader(ixData, BUY_DISCRIMINATOR.size)
+        val x = r.u8()
+        if (r.hasRemaining()) return null
+        EdgeInstruction.Buy(x = x)
+    }.getOrNull()
+}
+
+private val SELL_DISCRIMINATOR = DataWriter().also { w -> val v10 = hex("0602"); require(v10.size == 2) { "expected 2 bytes" }; w.bytes(v10) }.toByteArray()
+
+private fun parseSell(ixData: ByteArray, metas: List<AccountMeta>, ixProgramId: SolanaPublicKey): EdgeInstruction.Sell? {
+    if (!ixData.startsWithBytes(SELL_DISCRIMINATOR) || metas.size < 0) return null
+    return runCatching {
+        val r = DataReader(ixData, SELL_DISCRIMINATOR.size)
+        val x = r.u8()
+        if (r.hasRemaining()) return null
+        EdgeInstruction.Sell(x = x)
+    }.getOrNull()
+}
+
+private val OPEN_DISCRIMINATOR = DataWriter().also { w -> w.u16(Step.OPEN.ordinal.toUShort(), bigEndian = true) }.toByteArray()
+
+private fun parseOpen(ixData: ByteArray, metas: List<AccountMeta>, ixProgramId: SolanaPublicKey): EdgeInstruction.Open? {
+    if (!ixData.startsWithBytes(OPEN_DISCRIMINATOR) || metas.size < 0) return null
+    return runCatching {
+        val r = DataReader(ixData, OPEN_DISCRIMINATOR.size)
+        val x = r.u8()
+        if (r.hasRemaining()) return null
+        EdgeInstruction.Open(x = x)
+    }.getOrNull()
+}
+
+private val CLOSE_DISCRIMINATOR = DataWriter().also { w -> w.u16(Step.CLOSE.ordinal.toUShort(), bigEndian = true) }.toByteArray()
+
+private fun parseClose(ixData: ByteArray, metas: List<AccountMeta>, ixProgramId: SolanaPublicKey): EdgeInstruction.Close? {
+    if (!ixData.startsWithBytes(CLOSE_DISCRIMINATOR) || metas.size < 0) return null
+    return runCatching {
+        val r = DataReader(ixData, CLOSE_DISCRIMINATOR.size)
+        val x = r.u8()
+        if (r.hasRemaining()) return null
+        EdgeInstruction.Close(x = x)
+    }.getOrNull()
+}
+
+private val COMPACT_DISCRIMINATOR = DataWriter().also { w -> w.shortU16(300u) }.toByteArray()
+
+private fun parseCompact(ixData: ByteArray, metas: List<AccountMeta>, ixProgramId: SolanaPublicKey): EdgeInstruction.Compact? {
+    if (!ixData.startsWithBytes(COMPACT_DISCRIMINATOR) || metas.size < 0) return null
+    return runCatching {
+        val r = DataReader(ixData, COMPACT_DISCRIMINATOR.size)
+        val x = r.u8()
+        if (r.hasRemaining()) return null
+        EdgeInstruction.Compact(x = x)
     }.getOrNull()
 }

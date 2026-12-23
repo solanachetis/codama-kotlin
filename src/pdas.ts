@@ -10,6 +10,15 @@ interface SeedParam {
   docs?: readonly string[];
 }
 
+/**
+ * Whether a seed is "the program". When the address belongs to another program, the spec says that this seed is the one of
+ * the IDL and the official JavaScript renderer writes the other one: such an address is not computed.
+ */
+export const hasProgramSeed = (pda: any): boolean => (pda.seeds ?? []).some((seed: any) => seed.value?.kind === 'programIdValueNode');
+
+const hasLink = (node: any): boolean =>
+  typeof node === 'object' && node !== null && (node.kind === 'definedTypeLinkNode' || Object.values(node).some(hasLink));
+
 /** The kind of type each constant value is written with. */
 const SEED_TYPES: Record<string, string> = {
   programIdValueNode: 'publicKeyTypeNode',
@@ -36,7 +45,7 @@ function constantSeedBytes(ctx: RenderContext, { type, value }: any): string | n
     return `DataWriter().also { w -> ${writeStmts(ctx, type, literal, '').join('; ')} }.toByteArray()`;
   }
 
-  if (value.kind === 'stringValueNode') return (type.encoding || 'utf8') === 'utf8' ? `${literal}.encodeToByteArray()` : null;
+  if (value.kind === 'stringValueNode') return `${literal}.encodeToByteArray()`;
   if (value.kind !== 'bytesValueNode') return `${literal}.bytes`;
   if (value.encoding === 'utf8') return `${ktString(value.data)}.encodeToByteArray()`;
   // Anchor seeds arrive as encoded bytes, but they are nearly always words: keep them readable.
@@ -60,7 +69,7 @@ function seedBytes(ctx: RenderContext, seed: any, params: SeedParam[]): string {
     params.push({ name: n, rawName: seed.name, kt: 'SolanaPublicKey', docs: seed.docs });
     return `${n}.bytes`;
   }
-  if (type.kind === 'stringTypeNode' && (type.encoding || 'utf8') === 'utf8') {
+  if (type.kind === 'stringTypeNode') {
     // A string seed is its raw UTF-8 bytes, no length prefix.
     params.push({ name: n, rawName: seed.name, kt: 'String', docs: seed.docs });
     return `${n}.encodeToByteArray()`;
@@ -77,11 +86,20 @@ function seedBytes(ctx: RenderContext, seed: any, params: SeedParam[]): string {
 
 export function renderPdas(ctx: RenderContext, files: Map<string, string>, relPath: (sub: string, file: string) => string): void {
   const pdaPrograms = [ctx.program, ...ctx.additionalPrograms];
-  const ownNames = new Set(ctx.program.pdas.map((pda) => pda.name));
+  const allNames = pdaPrograms.flatMap((p) => p.pdas.map((pda) => pda.name));
   ctx.shadowed = new Set([ctx.programObject]);
   for (const p of pdaPrograms) {
     const defaultProgramId = p === ctx.program ? `${ctx.programObject}.PROGRAM_ID` : `SolanaPublicKey.from("${p.publicKey}")`;
     for (const pda of p.pdas || []) {
+      const where = p === ctx.program ? pda.name : `${p.name}.${pda.name}`;
+      if (p !== ctx.program && hasLink(pda.seeds)) {
+        ctx.unsupported.push(`PDA ${where}: its seeds use a type of the ${p.name} program, only those of ${ctx.program.name} are generated`);
+        continue;
+      }
+      if (pda.programId && pda.programId !== p.publicKey && hasProgramSeed(pda)) {
+        ctx.unsupported.push(`PDA ${where}: a seed that is the program ID, for an address that belongs to another program`);
+        continue;
+      }
       const params: SeedParam[] = [];
       const seeds = (pda.seeds || []).map((s: any) => seedBytes(ctx, s, params));
       const programId = pda.programId ? `SolanaPublicKey.from("${pda.programId}")` : defaultProgramId;
@@ -94,11 +112,12 @@ export function renderPdas(ctx: RenderContext, files: Map<string, string>, relPa
         ...(paramDocs.length ? ['', ...paramDocs] : []),
         '@return the address and its bump.',
       ];
-      // Two programs may use the same name: the main program keeps the short one.
-      const clash = p !== ctx.program && ownNames.has(pda.name);
+      // Several programs may use the same name: only the main program keeps the short one.
+      const clash = p !== ctx.program && allNames.indexOf(pda.name) !== allNames.lastIndexOf(pda.name);
       const name = clash ? pascal(p.name) + pascal(pda.name) : pascal(pda.name);
-      const names = [...params.map((q) => q.name), 'programId'];
-      if (new Set(names).size !== names.length) ctx.unsupported.push(`two parameters with the same name (PDA ${pda.name})`);
+      const names = params.map((q) => q.name);
+      if (new Set(names).size !== names.length) ctx.unsupported.push(`two parameters with the same name (PDA ${where})`);
+      if (names.includes('programId')) ctx.unsupported.push(`seed named programId (PDA ${where}): it is the name of the program that owns the address`);
       const fnName = `find${name}Pda`;
       ctx.pdas.push({
         pda,

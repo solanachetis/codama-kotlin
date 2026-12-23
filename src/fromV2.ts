@@ -122,6 +122,10 @@ class Translator {
   readonly problems = new Set<string>();
   /** The shared types of the program being read, by name, as the IDL writes them. */
   private types: ReadonlyMap<string, any> = new Map();
+  /** The name of that program. */
+  private program = '';
+  /** Identifiers of the nodes around the one being read, from the program down: tells where a problem is. */
+  private readonly place: string[] = [];
   /** What the instruction being read provides to the `injectedValueNode`s of its data, or null outside its data. */
   private provided: ReadonlyMap<string, any> | null = null;
 
@@ -178,7 +182,10 @@ class Translator {
       // A link is not a declaration: a tuple may hold the same type twice.
       if (typeof node?.identifier !== 'string' || node.kind === 'definedTypeLinkNode') continue;
       const name = camelCase(node.identifier);
-      if (seen.has(name)) this.refuse(`two ${node.kind} named ${name} (${seen.get(name)}, ${node.identifier})`);
+      if (seen.has(name)) {
+        const place = this.place.slice(1).join('.');
+        this.refuse(`two ${node.kind} named ${name} (${seen.get(name)}, ${node.identifier})${place && ` in ${place}`}`);
+      }
       seen.set(name, node.identifier);
     }
   }
@@ -202,7 +209,11 @@ class Translator {
       return { kind: node.kind };
     }
     this.check(node);
-    return this.transformed(node, this.translate(node));
+    if (typeof node.identifier !== 'string') return this.transformed(node, this.translate(node));
+    this.place.push(node.identifier);
+    const translated = this.transformed(node, this.translate(node));
+    this.place.pop();
+    return translated;
   }
 
   /** Codama 1.x wraps a type where 2.0 lists its transforms, the innermost first. */
@@ -235,9 +246,15 @@ class Translator {
           standard: node.standard,
           version: node.version,
           program: this.node(node.program),
-          additionalPrograms: this.list(node.additionalPrograms),
+          // Only their PDAs are generated: the rest is left out, so what it holds does not matter.
+          additionalPrograms: this.list(
+            this.array(node.additionalPrograms, 'additionalPrograms').map((program) =>
+              isObject(program) ? { ...program, accounts: undefined, instructions: undefined, definedTypes: undefined, errors: undefined } : program,
+            ),
+          ),
         };
       case 'programNode':
+        this.program = this.name(node.identifier, kind);
         this.types = new Map(
           this.array(node.definedTypes, 'definedTypes')
             .filter((type) => typeof type?.identifier === 'string')
@@ -266,7 +283,7 @@ class Translator {
       case 'errorNode':
         return { ...named(), code: node.code ?? this.refuse('error without code'), message: this.text(node.message, 'error message') };
       case 'pdaNode':
-        return { ...named(), ...(node.programId === undefined ? {} : { programId: node.programId }), seeds: this.list(node.seeds) };
+        return { ...named(), ...(node.programId === undefined ? {} : { programId: this.text(node.programId, 'program address') }), seeds: this.list(node.seeds) };
       case 'constantPdaSeedNode':
         return { kind, type: this.node(node.type), value: this.node(node.value) };
       case 'instructionNode':
@@ -278,7 +295,8 @@ class Translator {
           isWritable: node.isWritable,
           isSigner: node.isSigner,
           isOptional: node.isOptional ?? false,
-          ...optional('defaultValue'),
+          // Custom code finds this account: nothing else may stand for it.
+          ...(hasPlugin(node, 'codama.resolver') ? { defaultValue: { kind: 'resolverValueNode' } } : optional('defaultValue')),
         };
       case 'instructionRemainingAccountsNode': {
         const { name, docs } = named();
@@ -304,7 +322,8 @@ class Translator {
       case 'booleanTypeNode':
         return { kind, size: this.integer(node.size, 'boolean') };
       case 'stringTypeNode':
-        return { kind, encoding: node.encoding };
+        if (node.encoding !== 'utf8') this.refuse(`string encoding ${JSON.stringify(node.encoding)}`);
+        return { kind };
       case 'arrayTypeNode':
         return { kind, item: this.node(node.item), count: this.node(node.count) };
       case 'optionTypeNode':
@@ -316,7 +335,8 @@ class Translator {
           ...named(),
           ...(node.defaultValueStrategy ? { defaultValueStrategy: node.defaultValueStrategy } : {}),
           type: this.node(node.type),
-          ...optional('defaultValue'),
+          // Custom code finds this value, not the IDL: the caller has to give it.
+          ...(hasPlugin(node, 'codama.resolver') ? {} : optional('defaultValue')),
         };
       case 'tupleTypeNode':
         return { kind, items: this.list(node.items) };
@@ -325,8 +345,11 @@ class Translator {
       case 'enumVariantTypeNode':
         return this.variant(node, named());
       case 'definedTypeLinkNode':
-      case 'pdaLinkNode':
-        return { ...named(), ...optional('program') };
+      case 'pdaLinkNode': {
+        // A link may name the program it is in.
+        const own = isObject(node.program) && node.program.identifier !== undefined && this.name(node.program.identifier, kind) === this.program;
+        return { ...named(), ...(own ? {} : optional('program')) };
+      }
 
       case 'fixedCountNode':
         this.whole(node.value, 'fixed count');

@@ -12,9 +12,9 @@ import codama.generated.programs.system.types.*
 
 fun createAccountAllowPrefundInstruction(
     newAccount: SolanaPublicKey,
+    payer: SolanaPublicKey?,
     space: ULong,
     programAddress: SolanaPublicKey,
-    payer: SolanaPublicKey? = null,
     lamports: ULong = 0uL,
     programId: SolanaPublicKey = SystemProgram.PROGRAM_ID,
 ): TransactionInstruction {

@@ -1,7 +1,8 @@
 import type { RenderContext } from './context.js';
 import { idlKind } from './fromV2.js';
 import { camel, fileHeader, ident, kdoc, pascal, screaming } from './naming.js';
-import { ktType, readExpr, valueLiteral, writeStmts } from './types.js';
+import { hasProgramSeed } from './pdas.js';
+import { constantHex, ktType, readExpr, valueLiteral, writeStmts } from './types.js';
 
 interface Param {
   name: string;
@@ -26,6 +27,8 @@ interface ParserEntry {
   accountReads?: string[];
   argReads?: string[];
   discStmts?: string[];
+  /** The bytes the data always starts with, in hex. */
+  discHex?: string;
   minAccounts?: number;
 }
 
@@ -36,7 +39,8 @@ function resolvePdaDefault(ctx: RenderContext, ix: any, acc: any, argNameMap: Re
   const def = acc.defaultValue;
   if (def.pda?.kind !== 'pdaLinkNode') return null;
   const info = ctx.findPda(def.pda);
-  if (!info) return null;
+  // Which program is meant by a seed that is "the program" is not settled when another one owns the address (see pdas.ts).
+  if (!info || (def.programId && hasProgramSeed(info.pda))) return null;
 
   const resolve = (value: any, seedName: string, type: any, kt: string): PdaDefaultInfo['seedArgs'][number] | null => {
     if (value.kind === 'accountValueNode') {
@@ -90,6 +94,7 @@ export function renderInstructions(
     const accountReads: string[] = [];
     const argReads: string[] = [];
     const discStmts: string[] = [];
+    let discHex = '';
     let discOk = true;
 
     const remainingSignerArgs = (ix.remainingAccounts || [])
@@ -106,7 +111,8 @@ export function renderInstructions(
     const accountNames = new Set<string>(ix.accounts.map((a: any) => a.name));
     const argNameMap = new Map<string, string>();
     for (const arg of ix.arguments) {
-      const mapped = ident(accountNames.has(arg.name) ? `${arg.name}Arg` : arg.name);
+      // Every builder has a `programId` parameter of its own: the program to call.
+      const mapped = ident(accountNames.has(arg.name) || arg.name === 'programId' ? `${arg.name}Arg` : arg.name);
       argNameMap.set(arg.name, mapped);
     }
 
@@ -137,7 +143,8 @@ export function renderInstructions(
           }
         }
       }
-      if (acc.isOptional && def === null) def = 'null';
+      // With a default that Kotlin cannot compute, leaving the account out in silence would not be what the IDL says.
+      if (acc.isOptional && !acc.defaultValue) def = 'null';
       params.push({ name: n, rawName: acc.name, kt: acc.isOptional ? 'SolanaPublicKey?' : 'SolanaPublicKey', def, docs: acc.docs });
 
       let signer: string;
@@ -151,7 +158,7 @@ export function renderInstructions(
           def: remainingSignerArgs.length ? remainingSignerArgs.map((r: string) => `${r}.isEmpty()`).join(' && ') : 'true',
           docs: [`Whether \`${acc.name}\` signs this instruction.`],
         });
-        accountReads.push(`val ${signer} = metas[${i}].isSigner`);
+        accountReads.push(`val ${signer} = ${acc.isOptional && omitOptional ? `metas.getOrNull(${i})?.isSigner ?: true` : `metas[${i}].isSigner`}`);
       } else {
         signer = acc.isSigner ? 'true' : 'false';
       }
@@ -176,8 +183,15 @@ export function renderInstructions(
         if (constant === null) ctx.unsupported.push(`constant ${idlKind(arg.defaultValue)} (${ix.name}.${arg.name})`);
         const stmts = writeStmts(ctx, arg.type, constant ?? 'null', hint);
         dataStmts.push(...stmts);
+        const bytes = constantHex(ctx, arg.type, arg.defaultValue);
+        if (constant !== null && bytes === null) {
+          ctx.unsupported.push(`constant ${idlKind(arg.defaultValue)} for a ${idlKind(arg.type)} (${ix.name}.${arg.name})`);
+        }
         if (argReads.length) discOk = false;
-        else discStmts.push(...stmts);
+        else {
+          discStmts.push(...stmts);
+          discHex += bytes ?? '';
+        }
         continue;
       }
       const def = arg.defaultValue ? valueLiteral(ctx, arg.defaultValue, arg.type) : null;
@@ -210,16 +224,16 @@ export function renderInstructions(
     params.push(...signerFlags);
 
     const omittedOk = !omitOptional || optionalCount === 0 || (optionalCount === 1 && optionalTrailing && remaining.length === 0);
-    if (discOk && discStmts.length && remaining.length <= 1 && omittedOk) {
-      parsers.push({ ix, fnName, fields: params.slice(), accountReads, argReads, discStmts, minAccounts });
+    if (discOk && discHex && remaining.length <= 1 && omittedOk) {
+      parsers.push({ ix, fnName, fields: params.slice(), accountReads, argReads, discStmts, discHex, minAccounts });
     } else {
-      parsers.push({ ix, skipped: true });
+      parsers.push({ ix, discHex, skipped: true });
     }
     params.push({ name: 'programId', rawName: 'programId', kt: 'SolanaPublicKey', def: `${ctx.programObject}.PROGRAM_ID`, docs: [] });
 
     const names = params.map((p) => p.name);
     for (const clash of new Set(names.filter((n, i) => names.indexOf(n) !== i))) {
-      ctx.unsupported.push(`two parameters named ${clash} (${ix.name})`);
+      ctx.unsupported.push(clash === 'programId' ? `account named programId (${ix.name}): the builder gives this name to the program to call` : `two parameters named ${clash} (${ix.name})`);
     }
 
     const ordered = [...params.filter((p) => p.def === null), ...params.filter((p) => p.def !== null)];
@@ -270,7 +284,10 @@ ${metas.length ? `        buildList {\n${metas.map((m) => `            ${m}`).jo
         resolvedNames.add(next.accountName);
       }
 
-      const resolvedVar = (raw: string) => `resolved${pascal(raw)}`;
+      const resolvedVar = (raw: string) => {
+        const name = `resolved${pascal(raw)}`;
+        return params.some((p) => p.name === name) ? `${name}_` : name;
+      };
       const resolveLines = resolvedOrder.map((d) => {
         pdaImports.push(`${ctx.basePackage}.pdas.${d.pdaFnName}`);
         const callArgs = d.seedArgs
@@ -318,18 +335,16 @@ ${resolveLines.join('\n')}
   }
 
   // Parsing: bytes + accounts -> which instruction, with its accounts by name and its arguments.
+  // When a discriminator starts like another one, the same bytes may be either instruction.
+  const constants = parsers.map((p) => p.discHex!);
+  parsers.forEach((p, i) => {
+    p.skipped ||= constants.some((other, j) => j !== i && other !== '' && (other.startsWith(constants[i]) || constants[i].startsWith(other)));
+  });
   const parsable = parsers.filter((p) => !p.skipped);
   if (parsable.length) {
     const sealed = `${ctx.programName}Instruction`;
     const discConst = (p: ParserEntry) => `${screaming(p.ix.name)}_DISCRIMINATOR`;
     const discKotlin = (p: ParserEntry) => `DataWriter().also { w -> ${p.discStmts!.join('; ')} }.toByteArray()`;
-    const seen = new Map<string, string>();
-    for (const p of parsable) {
-      const key = p.discStmts!.join(';');
-      if (seen.has(key)) ctx.unsupported.push(`parse: ${p.ix.name} and ${seen.get(key)} share a discriminator`);
-      seen.set(key, p.ix.name);
-    }
-
     const variants = parsable.map((p) => {
       const name = pascal(p.ix.name);
       const fields = p.fields!.filter((f) => f.name !== 'programId');
@@ -357,6 +372,7 @@ ${[...p.argReads!, ...p.accountReads!].map((l) => `        ${l}`).join('\n')}
     });
 
     const skipped = parsers.filter((p) => p.skipped).map((p) => p.ix.name);
+    const unmarked = parsers.filter((p) => !p.discHex).map((p) => p.ix.name);
     const parserBody = `/** A decoded ${ctx.program.name} instruction: which one it is, its accounts by name and its arguments. */
 sealed class ${sealed} {
     /** Builds this instruction with the generated builder: the accounts and flags are those the IDL describes. */
@@ -367,17 +383,18 @@ ${variants.join('\n\n')}
 
 /**
  * Decodes [instruction] if it belongs to the program (by default [${ctx.programObject}.PROGRAM_ID]) and its data
- * starts with the discriminator of one of its instructions, else returns null. Every data byte must be read and
- * there must be enough accounts, so a lucky prefix is not enough. Accounts that the IDL does not name are ignored, and
- * signer or writable flags that differ from the IDL are not reported: check [instruction] itself for those.${skipped.length ? `\n *\n * Not recognized (no leading discriminator, several remaining-account lists, or left-out optional accounts that would be ambiguous): ${skipped.join(', ')}.` : ''}
+ * starts with the discriminator of one of its instructions, else returns null. What was read must give back the same
+ * data bytes and there must be enough accounts, so a lucky prefix is not enough. Accounts that the IDL does not name are
+ * ignored, and signer or writable flags that differ from the IDL are not reported: check [instruction] itself for those.${skipped.length ? `\n *\n * Not recognized (no leading discriminator or one that starts like another, several remaining-account lists, or left-out\n * optional accounts that would be ambiguous): ${skipped.join(', ')}.` : ''}${unmarked.length ? `\n * Nothing marks the data of ${unmarked.join(', ')}: it may look like another instruction.` : ''}
  */
 fun parse${ctx.programName}Instruction(
     instruction: TransactionInstruction,
     programId: SolanaPublicKey = ${ctx.programObject}.PROGRAM_ID,
 ): ${sealed}? {
     if (!instruction.programId.bytes.contentEquals(programId.bytes)) return null
-    for (parse in PARSERS) parse(instruction.data, instruction.accounts, programId)?.let { return it }
-    return null
+    val parsed = PARSERS.firstNotNullOfOrNull { parse -> parse(instruction.data, instruction.accounts, programId) } ?: return null
+    val sameData = runCatching { parsed.toInstruction(programId).data.contentEquals(instruction.data) }.getOrDefault(false)
+    return parsed.takeIf { sameData }
 }
 
 private val PARSERS: List<(ByteArray, List<AccountMeta>, SolanaPublicKey) -> ${sealed}?> = listOf(

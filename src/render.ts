@@ -97,6 +97,7 @@ ${kdoc(ctx.program.docs)}object ${ctx.programObject} {
       if ((t.type.variants ?? []).some((v: any, i: number) => (v.discriminator ?? i) !== i)) {
         ctx.unsupported.push(`custom discriminator in an enum without data (${t.name})`);
       }
+      ctx.checkConstants(name, t.type.variants.map((v: any) => screaming(v.name)));
       body = `${kdoc(t.docs)}enum class ${name} {\n${(t.type.variants || []).map((v: any) => `${kdoc(v.docs, '    ')}    ${screaming(v.name)},`).join('\n')}\n}\n`;
     } else if (t.type.kind === 'structTypeNode') {
       body = structClass(ctx, name, t.type, t.docs);
@@ -138,18 +139,22 @@ ${kdoc(ctx.program.docs)}object ${ctx.programObject} {
   // Errors
   if (ctx.program.errors.length) {
     const name = `${ctx.programName}Error`;
+    ctx.checkConstants(name, ctx.program.errors.map((e: any) => screaming(e.name)));
+    // A program may use any u32: beyond an Int, all the codes become Longs.
+    const long = ctx.program.errors.some((e: any) => e.code > 0x7fffffff);
+    const type = long ? 'Long' : 'Int';
     const entries = ctx.program.errors
-      .map((e: any) => `${kdoc(e.docs, '    ')}    ${screaming(e.name)}(${e.code}, ${ktString(e.message ?? '')}),`)
+      .map((e: any) => `${kdoc(e.docs, '    ')}    ${screaming(e.name)}(${e.code}${long ? 'L' : ''}, ${ktString(e.message ?? '')}),`)
       .join('\n');
     files.set(
       relPath('errors', `${name}.kt`),
       `${fileHeader(ctx.program.name, ctx.basePackage, 'errors', [])}
-enum class ${name}(val code: Int, val description: String) {
+enum class ${name}(val code: ${type}, val description: String) {
 ${entries}
     ;
 
     companion object {
-        fun fromCode(code: Int): ${name}? = entries.firstOrNull { it.code == code }
+        fun fromCode(code: ${type}): ${name}? = entries.firstOrNull { it.code == code }
     }
 }
 `,

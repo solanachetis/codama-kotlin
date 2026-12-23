@@ -19,9 +19,9 @@ fun transferInstruction(
     val w = DataWriter()
     w.u8(2u)
     w.u64(rawAmount, bigEndian = false)
-    val v5 = DataWriter().also { w -> config.write(w) }.toByteArray()
-    w.u32(v5.size.toUInt(), bigEndian = false)
-    w.bytes(v5)
+    val v6 = DataWriter().also { w -> config.write(w) }.toByteArray()
+    w.u32(v6.size.toUInt(), bigEndian = false)
+    w.bytes(v6)
     return TransactionInstruction(
         programId,
         buildList {

@@ -36,7 +36,7 @@ data class AddressLookupTable(
             val f1 = r.u64(bigEndian = false)
             val f2 = r.u64(bigEndian = false)
             val f3 = r.u8()
-            val f4 = (if (r.u8().toLong() == 0L) { r.skip(32); null } else SolanaPublicKey(r.bytes(32)))
+            val f4 = when (val tag = r.u8().toInt()) { 0 -> { r.skip(32); null }; 1 -> SolanaPublicKey(r.bytes(32)); else -> error("wrong option tag $tag") }
             require(r.u16(bigEndian = false) == PADDING) { "AddressLookupTable: wrong padding" }
             val f6 = buildList { while (r.hasRemaining()) add(SolanaPublicKey(r.bytes(32))) }
             return AddressLookupTable(deactivationSlot = f1, lastExtendedSlot = f2, lastExtendedSlotStartIndex = f3, authority = f4, addresses = f6)

@@ -46,9 +46,11 @@ function lengthOf(ctx: RenderContext, prefix: any, expr: string): string {
   return `${max ? `w.fits(${expr}.size, ${max})` : `${expr}.size`}.to${num(ctx, prefix).kt}()`;
 }
 
-/** A length read back as an Int. A u64 may not fit: cutting it would read something else than the program does. */
-const readLength = (prefix: any): string =>
-  /^[ui]64$/.test(prefix.format) ? `Math.toIntExact(${readNum(prefix)}.toLong())` : `${readNum(prefix)}.toInt()`;
+/** A length or a tag read back as an Int. A u64 may not fit: cutting it would read something else than the program does. */
+export const readInt = (node: any): string => {
+  if (/128$/.test(node.format)) return `${readNum(node)}.intValueExact()`;
+  return /64$/.test(node.format) ? `java.lang.Math.toIntExact(${readNum(node)}.toLong())` : `${readNum(node)}.toInt()`;
+};
 
 export const hasData = (enumType: any): boolean =>
   enumType.variants.some((v: any) => v.kind !== 'enumEmptyVariantTypeNode');
@@ -144,7 +146,6 @@ export function writeStmts(ctx: RenderContext, type: any, expr: string, hint: st
     case 'booleanTypeNode':
       return [writeNum(type.size, `if (${expr}) ${num(ctx, type.size).lit(1)} else ${num(ctx, type.size).lit(0)}`)];
     case 'stringTypeNode':
-      if (type.encoding !== 'utf8') ctx.unsupported.push(`string encoding ${type.encoding}`);
       return [`w.bytes(${expr}.encodeToByteArray())`];
     case 'bytesTypeNode':
       return [`w.bytes(${expr})`];
@@ -220,14 +221,15 @@ export function readExpr(ctx: RenderContext, type: any, hint: string): string {
     case 'publicKeyTypeNode':
       return `${ctx.std('SolanaPublicKey')}(r.bytes(32))`;
     case 'booleanTypeNode':
-      return `(${readNum(type.size)}.toLong() != 0L)`;
+      // Only 1 is true, as the spec says.
+      return /128$/.test(type.size.format) ? `(${readNum(type.size)} == BigInteger.ONE)` : `(${readNum(type.size)}.toLong() == 1L)`;
     case 'stringTypeNode':
       return 'r.remaining().decodeToString(throwOnInvalidSequence = true)';
     case 'bytesTypeNode':
       return 'r.remaining()';
     case 'sizePrefixTypeNode': {
       const p = type.prefix;
-      const bytes = `r.bytes(${readLength(p)})`;
+      const bytes = `r.bytes(${readInt(p)})`;
       if (type.type.kind === 'bytesTypeNode') return bytes;
       if (type.type.kind === 'stringTypeNode') return `${bytes}.decodeToString(throwOnInvalidSequence = true)`;
       return `DataReader(${bytes}).let { r -> ${readExpr(ctx, type.type, hint)} }`;
@@ -237,20 +239,20 @@ export function readExpr(ctx: RenderContext, type: any, hint: string): string {
       return `r.bytes(${type.size})`;
     case 'optionTypeNode': {
       const p = type.prefix;
-      const skip = type.fixed ? `r.skip(${fixedSize(ctx, type.item)}); ` : '';
-      return `(if (${readNum(p)}.toLong() == 0L) { ${skip}null } else ${readExpr(ctx, type.item, hint)})`;
+      const none = type.fixed ? `{ r.skip(${fixedSize(ctx, type.item)}); null }` : 'null';
+      return `when (val tag = ${readInt(p)}) { 0 -> ${none}; 1 -> ${readExpr(ctx, type.item, hint)}; else -> error("wrong option tag $tag") }`;
     }
     case 'arrayTypeNode': {
       const c = type.count;
       const item = readExpr(ctx, type.item, hint + 'Item');
       if (c.kind === 'fixedCountNode') return `${ctx.std('List')}(${c.value}) { ${item} }`;
-      if (c.kind === 'prefixedCountNode') return `${ctx.std('List')}(${readLength(c.prefix)}) { ${item} }`;
+      if (c.kind === 'prefixedCountNode') return `${ctx.std('List')}(${readInt(c.prefix)}) { ${item} }`;
       return `buildList { while (r.hasRemaining()) add(${item}) }`;
     }
     case 'definedTypeLinkNode': {
       const t = ctx.linkedType(type);
       if (isPlainEnumLink(ctx, type)) {
-        return `${ctx.typeName(type.name)}.entries[${readNum(enumSize(t))}.toInt()]`;
+        return `${ctx.typeName(type.name)}.entries[${readInt(enumSize(t))}]`;
       }
       return `${ctx.typeName(type.name)}.read(r)`;
     }
@@ -264,7 +266,7 @@ export function readExpr(ctx: RenderContext, type: any, hint: string): string {
 
 const BASE58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 
-function base58Hex(text: string): string | null {
+export function base58Hex(text: string): string | null {
   let n = 0n;
   for (const c of text) {
     const digit = BASE58.indexOf(c);
@@ -292,6 +294,57 @@ export function bytesHex(value: any): string | null {
   }
 }
 
+/** The bytes of a number, in hex. */
+function numberHex(type: any, value: any): string {
+  const { size } = NUM[type.format];
+  if (type.format === 'shortU16') {
+    const bytes: number[] = [];
+    let rest = Number(value);
+    for (; rest > 0x7f; rest >>= 7) bytes.push((rest & 0x7f) | 0x80);
+    return Buffer.from([...bytes, rest]).toString('hex');
+  }
+  let bytes = Buffer.alloc(size);
+  if (type.format === 'f32') bytes.writeFloatBE(Number(value));
+  else if (type.format === 'f64') bytes.writeDoubleBE(Number(value));
+  else bytes = Buffer.from(BigInt.asUintN(8 * size, BigInt(value)).toString(16).padStart(2 * size, '0'), 'hex');
+  return (type.endian === 'be' ? bytes : bytes.reverse()).toString('hex');
+}
+
+/** The bytes that `writeStmts` writes for a constant, in hex, or null if the value does not fit the type. */
+export function constantHex(ctx: RenderContext, type: any, value: any): string | null {
+  switch (type.kind) {
+    case 'numberTypeNode':
+      return value.kind === 'numberValueNode' ? numberHex(type, value.number) : null;
+    case 'booleanTypeNode':
+      return value.kind === 'booleanValueNode' ? numberHex(type.size, value.boolean ? 1 : 0) : null;
+    case 'publicKeyTypeNode':
+      return value.kind === 'publicKeyValueNode' ? base58Hex(value.publicKey) : null;
+    case 'stringTypeNode':
+      return value.kind === 'stringValueNode' ? Buffer.from(value.string, 'utf8').toString('hex') : null;
+    case 'bytesTypeNode':
+      return value.kind === 'bytesValueNode' ? (bytesHex(value)?.toLowerCase() ?? null) : null;
+    case 'fixedSizeTypeNode':
+      return constantHex(ctx, type.type, value);
+    case 'sizePrefixTypeNode': {
+      const bytes = constantHex(ctx, type.type, value);
+      return bytes === null ? null : numberHex(type.prefix, bytes.length / 2) + bytes;
+    }
+    case 'optionTypeNode': {
+      if (value.kind === 'noneValueNode') return numberHex(type.prefix, 0) + '00'.repeat(type.fixed ? fixedSize(ctx, type.item) : 0);
+      const bytes = constantHex(ctx, type.item, value);
+      return bytes === null ? null : numberHex(type.prefix, 1) + bytes;
+    }
+    case 'definedTypeLinkNode': {
+      if (value.kind !== 'enumValueNode' || !isPlainEnumLink(ctx, type)) return null;
+      const enumType = ctx.linkedType(type);
+      const index = enumType.variants.findIndex((v: any) => v.name === value.variant);
+      return index < 0 ? null : numberHex(enumSize(enumType), index);
+    }
+    default:
+      return null;
+  }
+}
+
 export function valueLiteral(ctx: RenderContext, value: any, type: any): string | null {
   switch (value.kind) {
     case 'numberValueNode':
@@ -309,6 +362,12 @@ export function valueLiteral(ctx: RenderContext, value: any, type: any): string 
     case 'bytesValueNode': {
       const data = bytesHex(value);
       if (data === null) ctx.unsupported.push(`bytes value encoding ${value.encoding}`);
+      let inner = type;
+      while (inner.kind === 'sizePrefixTypeNode' || inner.kind === 'optionTypeNode') inner = inner.type ?? inner.item;
+      // It would have to be padded or cut.
+      if (data !== null && inner.kind === 'fixedSizeTypeNode' && data.length !== 2 * inner.size) {
+        ctx.unsupported.push(`bytes value of ${data.length / 2} bytes for a fixed size of ${inner.size}`);
+      }
       return data === null ? null : `hex("${data}")`;
     }
     default:
@@ -343,6 +402,7 @@ export function structClass(
     docs: f.docs,
   }));
   const kept = fields.filter((f: any) => f.omitted === null);
+  ctx.checkConstants(name, [...(extra ? ['SIZE'] : []), ...fields.filter((f: any) => f.omitted !== null).map(constantName)]);
   const props = kept.map((f: any) => `${kdoc(f.docs, '    ')}    val ${f.name}: ${f.kt},`).join('\n');
   const writes = fields
     .flatMap((f: any) => writeStmts(ctx, f.type, f.omitted ?? f.name, name + pascal(f.name)))
@@ -398,6 +458,8 @@ export function sealedEnum(
     if ([name, 'DataReader', 'DataWriter', 'Companion'].includes(vName)) ctx.unsupported.push(`enum variant named ${v.name} (${name})`);
   }
   const tagW = (i: number) => writeNum(size, num(ctx, size).lit(i));
+  // An Int stops before the biggest u32.
+  const long = enumType.variants.some((v: any) => v.discriminator > 0x7fffffff);
   const variants = enumType.variants
     .map((v: any, position: number) => {
       const i = v.discriminator ?? position;
@@ -406,7 +468,7 @@ export function sealedEnum(
         return {
           decl: `${kdoc(v.docs, '    ')}    data object ${vName} : ${name}()`,
           write: `is ${vName} -> ${tagW(i)}`,
-          read: `${i} -> ${vName}`,
+          read: `${i}${long ? 'L' : ''} -> ${vName}`,
         };
       }
       if (v.kind !== 'enumStructVariantTypeNode') {
@@ -417,6 +479,7 @@ export function sealedEnum(
         ctx.unsupported.push(`enum variant with ${v.struct?.kind} (${name}.${v.name})`);
         return null;
       }
+      for (const f of v.struct.fields.filter(isOmitted)) ctx.unsupported.push(`constant in an enum variant (${name}.${v.name}.${f.name})`);
       const fields = v.struct.fields.map((f: any) => ({
         name: ident(f.name),
         type: f.type,
@@ -430,7 +493,7 @@ export function sealedEnum(
       return {
         decl: `${kdoc(v.docs, '    ')}    data class ${vName}(${fields.map((f: any) => `val ${f.name}: ${f.kt}`).join(', ')}) : ${name}()`,
         write: `is ${vName} -> { ${writes.join('; ')} }`,
-        read: `${i} -> ${vName}(${fields.map((f: any) => `${f.name} = ${readExpr(ctx, f.type, name + vName + pascal(f.name))}`).join(', ')})`,
+        read: `${i}${long ? 'L' : ''} -> ${vName}(${fields.map((f: any) => `${f.name} = ${readExpr(ctx, f.type, name + vName + pascal(f.name))}`).join(', ')})`,
       };
     })
     .filter(Boolean);
@@ -447,7 +510,7 @@ ${variants.map((v: any) => `            ${v.write}`).join('\n')}
     fun encode(): ${ctx.std('ByteArray')} = DataWriter().also { write(it) }.toByteArray()
 
     companion object {
-        internal fun read(r: DataReader): ${name} = when (val tag = ${readNum(size)}.toInt()) {
+        internal fun read(r: DataReader): ${name} = when (val tag = ${long ? `${readNum(size)}.${/128$/.test(size.format) ? 'longValueExact' : 'toLong'}()` : readInt(size)}) {
 ${variants.map((v: any) => `            ${v.read}`).join('\n')}
             else -> error("${name}: unknown variant $tag")
         }

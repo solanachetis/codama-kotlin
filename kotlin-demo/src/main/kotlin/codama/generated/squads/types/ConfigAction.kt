@@ -37,7 +37,7 @@ sealed class ConfigAction {
             3 -> SetTimeLock(newTimeLock = r.u32(bigEndian = false))
             4 -> AddSpendingLimit(createKey = SolanaPublicKey(r.bytes(32)), vaultIndex = r.u8(), mint = SolanaPublicKey(r.bytes(32)), amount = r.u64(bigEndian = false), period = Period.entries[r.u8().toInt()], members = List(r.u32(bigEndian = false).toInt()) { SolanaPublicKey(r.bytes(32)) }, destinations = List(r.u32(bigEndian = false).toInt()) { SolanaPublicKey(r.bytes(32)) })
             5 -> RemoveSpendingLimit(spendingLimit = SolanaPublicKey(r.bytes(32)))
-            6 -> SetRentCollector(newRentCollector = (if (r.u8().toLong() == 0L) { null } else SolanaPublicKey(r.bytes(32))))
+            6 -> SetRentCollector(newRentCollector = when (val tag = r.u8().toInt()) { 0 -> null; 1 -> SolanaPublicKey(r.bytes(32)); else -> error("wrong option tag $tag") })
             else -> error("ConfigAction: unknown variant $tag")
         }
 

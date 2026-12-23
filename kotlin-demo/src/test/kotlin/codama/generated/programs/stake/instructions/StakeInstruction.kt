@@ -170,17 +170,18 @@ sealed class StakeInstruction {
 
 /**
  * Decodes [instruction] if it belongs to the program (by default [StakeProgram.PROGRAM_ID]) and its data
- * starts with the discriminator of one of its instructions, else returns null. Every data byte must be read and
- * there must be enough accounts, so a lucky prefix is not enough. Accounts that the IDL does not name are ignored, and
- * signer or writable flags that differ from the IDL are not reported: check [instruction] itself for those.
+ * starts with the discriminator of one of its instructions, else returns null. What was read must give back the same
+ * data bytes and there must be enough accounts, so a lucky prefix is not enough. Accounts that the IDL does not name are
+ * ignored, and signer or writable flags that differ from the IDL are not reported: check [instruction] itself for those.
  */
 fun parseStakeInstruction(
     instruction: TransactionInstruction,
     programId: SolanaPublicKey = StakeProgram.PROGRAM_ID,
 ): StakeInstruction? {
     if (!instruction.programId.bytes.contentEquals(programId.bytes)) return null
-    for (parse in PARSERS) parse(instruction.data, instruction.accounts, programId)?.let { return it }
-    return null
+    val parsed = PARSERS.firstNotNullOfOrNull { parse -> parse(instruction.data, instruction.accounts, programId) } ?: return null
+    val sameData = runCatching { parsed.toInstruction(programId).data.contentEquals(instruction.data) }.getOrDefault(false)
+    return parsed.takeIf { sameData }
 }
 
 private val PARSERS: List<(ByteArray, List<AccountMeta>, SolanaPublicKey) -> StakeInstruction?> = listOf(
@@ -299,9 +300,9 @@ private fun parseSetLockup(ixData: ByteArray, metas: List<AccountMeta>, ixProgra
     if (!ixData.startsWithBytes(SET_LOCKUP_DISCRIMINATOR) || metas.size < 2) return null
     return runCatching {
         val r = DataReader(ixData, SET_LOCKUP_DISCRIMINATOR.size)
-        val unixTimestamp = (if (r.u8().toLong() == 0L) { null } else r.i64(bigEndian = false))
-        val epoch = (if (r.u8().toLong() == 0L) { null } else r.u64(bigEndian = false))
-        val custodian = (if (r.u8().toLong() == 0L) { null } else SolanaPublicKey(r.bytes(32)))
+        val unixTimestamp = when (val tag = r.u8().toInt()) { 0 -> null; 1 -> r.i64(bigEndian = false); else -> error("wrong option tag $tag") }
+        val epoch = when (val tag = r.u8().toInt()) { 0 -> null; 1 -> r.u64(bigEndian = false); else -> error("wrong option tag $tag") }
+        val custodian = when (val tag = r.u8().toInt()) { 0 -> null; 1 -> SolanaPublicKey(r.bytes(32)); else -> error("wrong option tag $tag") }
         val stake = metas[0].publicKey
         val authority = metas[1].publicKey
         if (r.hasRemaining()) return null
@@ -331,7 +332,7 @@ private fun parseAuthorizeWithSeed(ixData: ByteArray, metas: List<AccountMeta>, 
         val r = DataReader(ixData, AUTHORIZE_WITH_SEED_DISCRIMINATOR.size)
         val newAuthorizedPubkey = SolanaPublicKey(r.bytes(32))
         val stakeAuthorize = StakeAuthorize.entries[r.u32(bigEndian = false).toInt()]
-        val authoritySeed = r.bytes(Math.toIntExact(r.u64(bigEndian = false).toLong())).decodeToString(throwOnInvalidSequence = true)
+        val authoritySeed = r.bytes(java.lang.Math.toIntExact(r.u64(bigEndian = false).toLong())).decodeToString(throwOnInvalidSequence = true)
         val authorityOwner = SolanaPublicKey(r.bytes(32))
         val stake = metas[0].publicKey
         val base = metas[1].publicKey
@@ -378,7 +379,7 @@ private fun parseAuthorizeCheckedWithSeed(ixData: ByteArray, metas: List<Account
     return runCatching {
         val r = DataReader(ixData, AUTHORIZE_CHECKED_WITH_SEED_DISCRIMINATOR.size)
         val stakeAuthorize = StakeAuthorize.entries[r.u32(bigEndian = false).toInt()]
-        val authoritySeed = r.bytes(Math.toIntExact(r.u64(bigEndian = false).toLong())).decodeToString(throwOnInvalidSequence = true)
+        val authoritySeed = r.bytes(java.lang.Math.toIntExact(r.u64(bigEndian = false).toLong())).decodeToString(throwOnInvalidSequence = true)
         val authorityOwner = SolanaPublicKey(r.bytes(32))
         val stake = metas[0].publicKey
         val base = metas[1].publicKey
@@ -395,8 +396,8 @@ private fun parseSetLockupChecked(ixData: ByteArray, metas: List<AccountMeta>, i
     if (!ixData.startsWithBytes(SET_LOCKUP_CHECKED_DISCRIMINATOR) || metas.size < 2) return null
     return runCatching {
         val r = DataReader(ixData, SET_LOCKUP_CHECKED_DISCRIMINATOR.size)
-        val unixTimestamp = (if (r.u8().toLong() == 0L) { null } else r.i64(bigEndian = false))
-        val epoch = (if (r.u8().toLong() == 0L) { null } else r.u64(bigEndian = false))
+        val unixTimestamp = when (val tag = r.u8().toInt()) { 0 -> null; 1 -> r.i64(bigEndian = false); else -> error("wrong option tag $tag") }
+        val epoch = when (val tag = r.u8().toInt()) { 0 -> null; 1 -> r.u64(bigEndian = false); else -> error("wrong option tag $tag") }
         val stake = metas[0].publicKey
         val authority = metas[1].publicKey
         val newAuthority = metas.getOrNull(2)?.publicKey

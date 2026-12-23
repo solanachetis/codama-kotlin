@@ -544,17 +544,18 @@ sealed class SquadsMultisigProgramInstruction {
 
 /**
  * Decodes [instruction] if it belongs to the program (by default [SquadsMultisigProgram.PROGRAM_ID]) and its data
- * starts with the discriminator of one of its instructions, else returns null. Every data byte must be read and
- * there must be enough accounts, so a lucky prefix is not enough. Accounts that the IDL does not name are ignored, and
- * signer or writable flags that differ from the IDL are not reported: check [instruction] itself for those.
+ * starts with the discriminator of one of its instructions, else returns null. What was read must give back the same
+ * data bytes and there must be enough accounts, so a lucky prefix is not enough. Accounts that the IDL does not name are
+ * ignored, and signer or writable flags that differ from the IDL are not reported: check [instruction] itself for those.
  */
 fun parseSquadsMultisigProgramInstruction(
     instruction: TransactionInstruction,
     programId: SolanaPublicKey = SquadsMultisigProgram.PROGRAM_ID,
 ): SquadsMultisigProgramInstruction? {
     if (!instruction.programId.bytes.contentEquals(programId.bytes)) return null
-    for (parse in PARSERS) parse(instruction.data, instruction.accounts, programId)?.let { return it }
-    return null
+    val parsed = PARSERS.firstNotNullOfOrNull { parse -> parse(instruction.data, instruction.accounts, programId) } ?: return null
+    val sameData = runCatching { parsed.toInstruction(programId).data.contentEquals(instruction.data) }.getOrDefault(false)
+    return parsed.takeIf { sameData }
 }
 
 private val PARSERS: List<(ByteArray, List<AccountMeta>, SolanaPublicKey) -> SquadsMultisigProgramInstruction?> = listOf(
@@ -675,12 +676,12 @@ private fun parseMultisigCreateV2(ixData: ByteArray, metas: List<AccountMeta>, i
     if (!ixData.startsWithBytes(MULTISIG_CREATE_V2_DISCRIMINATOR) || metas.size < 6) return null
     return runCatching {
         val r = DataReader(ixData, MULTISIG_CREATE_V2_DISCRIMINATOR.size)
-        val configAuthority = (if (r.u8().toLong() == 0L) { null } else SolanaPublicKey(r.bytes(32)))
+        val configAuthority = when (val tag = r.u8().toInt()) { 0 -> null; 1 -> SolanaPublicKey(r.bytes(32)); else -> error("wrong option tag $tag") }
         val threshold = r.u16(bigEndian = false)
         val members = List(r.u32(bigEndian = false).toInt()) { Member.read(r) }
         val timeLock = r.u32(bigEndian = false)
-        val rentCollector = (if (r.u8().toLong() == 0L) { null } else SolanaPublicKey(r.bytes(32)))
-        val memo = (if (r.u8().toLong() == 0L) { null } else r.bytes(r.u32(bigEndian = false).toInt()).decodeToString(throwOnInvalidSequence = true))
+        val rentCollector = when (val tag = r.u8().toInt()) { 0 -> null; 1 -> SolanaPublicKey(r.bytes(32)); else -> error("wrong option tag $tag") }
+        val memo = when (val tag = r.u8().toInt()) { 0 -> null; 1 -> r.bytes(r.u32(bigEndian = false).toInt()).decodeToString(throwOnInvalidSequence = true); else -> error("wrong option tag $tag") }
         val programConfig = metas[0].publicKey
         val treasury = metas[1].publicKey
         val multisig = metas[2].publicKey
@@ -699,7 +700,7 @@ private fun parseMultisigAddMember(ixData: ByteArray, metas: List<AccountMeta>, 
     return runCatching {
         val r = DataReader(ixData, MULTISIG_ADD_MEMBER_DISCRIMINATOR.size)
         val newMember = Member.read(r)
-        val memo = (if (r.u8().toLong() == 0L) { null } else r.bytes(r.u32(bigEndian = false).toInt()).decodeToString(throwOnInvalidSequence = true))
+        val memo = when (val tag = r.u8().toInt()) { 0 -> null; 1 -> r.bytes(r.u32(bigEndian = false).toInt()).decodeToString(throwOnInvalidSequence = true); else -> error("wrong option tag $tag") }
         val multisig = metas[0].publicKey
         val configAuthority = metas[1].publicKey
         val rentPayer = metas[2].publicKey.takeUnless { it.bytes.contentEquals(ixProgramId.bytes) }
@@ -716,7 +717,7 @@ private fun parseMultisigRemoveMember(ixData: ByteArray, metas: List<AccountMeta
     return runCatching {
         val r = DataReader(ixData, MULTISIG_REMOVE_MEMBER_DISCRIMINATOR.size)
         val oldMember = SolanaPublicKey(r.bytes(32))
-        val memo = (if (r.u8().toLong() == 0L) { null } else r.bytes(r.u32(bigEndian = false).toInt()).decodeToString(throwOnInvalidSequence = true))
+        val memo = when (val tag = r.u8().toInt()) { 0 -> null; 1 -> r.bytes(r.u32(bigEndian = false).toInt()).decodeToString(throwOnInvalidSequence = true); else -> error("wrong option tag $tag") }
         val multisig = metas[0].publicKey
         val configAuthority = metas[1].publicKey
         val rentPayer = metas[2].publicKey.takeUnless { it.bytes.contentEquals(ixProgramId.bytes) }
@@ -733,7 +734,7 @@ private fun parseMultisigSetTimeLock(ixData: ByteArray, metas: List<AccountMeta>
     return runCatching {
         val r = DataReader(ixData, MULTISIG_SET_TIME_LOCK_DISCRIMINATOR.size)
         val timeLock = r.u32(bigEndian = false)
-        val memo = (if (r.u8().toLong() == 0L) { null } else r.bytes(r.u32(bigEndian = false).toInt()).decodeToString(throwOnInvalidSequence = true))
+        val memo = when (val tag = r.u8().toInt()) { 0 -> null; 1 -> r.bytes(r.u32(bigEndian = false).toInt()).decodeToString(throwOnInvalidSequence = true); else -> error("wrong option tag $tag") }
         val multisig = metas[0].publicKey
         val configAuthority = metas[1].publicKey
         val rentPayer = metas[2].publicKey.takeUnless { it.bytes.contentEquals(ixProgramId.bytes) }
@@ -750,7 +751,7 @@ private fun parseMultisigChangeThreshold(ixData: ByteArray, metas: List<AccountM
     return runCatching {
         val r = DataReader(ixData, MULTISIG_CHANGE_THRESHOLD_DISCRIMINATOR.size)
         val newThreshold = r.u16(bigEndian = false)
-        val memo = (if (r.u8().toLong() == 0L) { null } else r.bytes(r.u32(bigEndian = false).toInt()).decodeToString(throwOnInvalidSequence = true))
+        val memo = when (val tag = r.u8().toInt()) { 0 -> null; 1 -> r.bytes(r.u32(bigEndian = false).toInt()).decodeToString(throwOnInvalidSequence = true); else -> error("wrong option tag $tag") }
         val multisig = metas[0].publicKey
         val configAuthority = metas[1].publicKey
         val rentPayer = metas[2].publicKey.takeUnless { it.bytes.contentEquals(ixProgramId.bytes) }
@@ -767,7 +768,7 @@ private fun parseMultisigSetConfigAuthority(ixData: ByteArray, metas: List<Accou
     return runCatching {
         val r = DataReader(ixData, MULTISIG_SET_CONFIG_AUTHORITY_DISCRIMINATOR.size)
         val configAuthorityArg = SolanaPublicKey(r.bytes(32))
-        val memo = (if (r.u8().toLong() == 0L) { null } else r.bytes(r.u32(bigEndian = false).toInt()).decodeToString(throwOnInvalidSequence = true))
+        val memo = when (val tag = r.u8().toInt()) { 0 -> null; 1 -> r.bytes(r.u32(bigEndian = false).toInt()).decodeToString(throwOnInvalidSequence = true); else -> error("wrong option tag $tag") }
         val multisig = metas[0].publicKey
         val configAuthority = metas[1].publicKey
         val rentPayer = metas[2].publicKey.takeUnless { it.bytes.contentEquals(ixProgramId.bytes) }
@@ -783,8 +784,8 @@ private fun parseMultisigSetRentCollector(ixData: ByteArray, metas: List<Account
     if (!ixData.startsWithBytes(MULTISIG_SET_RENT_COLLECTOR_DISCRIMINATOR) || metas.size < 4) return null
     return runCatching {
         val r = DataReader(ixData, MULTISIG_SET_RENT_COLLECTOR_DISCRIMINATOR.size)
-        val rentCollector = (if (r.u8().toLong() == 0L) { null } else SolanaPublicKey(r.bytes(32)))
-        val memo = (if (r.u8().toLong() == 0L) { null } else r.bytes(r.u32(bigEndian = false).toInt()).decodeToString(throwOnInvalidSequence = true))
+        val rentCollector = when (val tag = r.u8().toInt()) { 0 -> null; 1 -> SolanaPublicKey(r.bytes(32)); else -> error("wrong option tag $tag") }
+        val memo = when (val tag = r.u8().toInt()) { 0 -> null; 1 -> r.bytes(r.u32(bigEndian = false).toInt()).decodeToString(throwOnInvalidSequence = true); else -> error("wrong option tag $tag") }
         val multisig = metas[0].publicKey
         val configAuthority = metas[1].publicKey
         val rentPayer = metas[2].publicKey.takeUnless { it.bytes.contentEquals(ixProgramId.bytes) }
@@ -807,7 +808,7 @@ private fun parseMultisigAddSpendingLimit(ixData: ByteArray, metas: List<Account
         val period = Period.entries[r.u8().toInt()]
         val members = List(r.u32(bigEndian = false).toInt()) { SolanaPublicKey(r.bytes(32)) }
         val destinations = List(r.u32(bigEndian = false).toInt()) { SolanaPublicKey(r.bytes(32)) }
-        val memo = (if (r.u8().toLong() == 0L) { null } else r.bytes(r.u32(bigEndian = false).toInt()).decodeToString(throwOnInvalidSequence = true))
+        val memo = when (val tag = r.u8().toInt()) { 0 -> null; 1 -> r.bytes(r.u32(bigEndian = false).toInt()).decodeToString(throwOnInvalidSequence = true); else -> error("wrong option tag $tag") }
         val multisig = metas[0].publicKey
         val configAuthority = metas[1].publicKey
         val spendingLimit = metas[2].publicKey
@@ -824,7 +825,7 @@ private fun parseMultisigRemoveSpendingLimit(ixData: ByteArray, metas: List<Acco
     if (!ixData.startsWithBytes(MULTISIG_REMOVE_SPENDING_LIMIT_DISCRIMINATOR) || metas.size < 4) return null
     return runCatching {
         val r = DataReader(ixData, MULTISIG_REMOVE_SPENDING_LIMIT_DISCRIMINATOR.size)
-        val memo = (if (r.u8().toLong() == 0L) { null } else r.bytes(r.u32(bigEndian = false).toInt()).decodeToString(throwOnInvalidSequence = true))
+        val memo = when (val tag = r.u8().toInt()) { 0 -> null; 1 -> r.bytes(r.u32(bigEndian = false).toInt()).decodeToString(throwOnInvalidSequence = true); else -> error("wrong option tag $tag") }
         val multisig = metas[0].publicKey
         val configAuthority = metas[1].publicKey
         val spendingLimit = metas[2].publicKey
@@ -841,7 +842,7 @@ private fun parseConfigTransactionCreate(ixData: ByteArray, metas: List<AccountM
     return runCatching {
         val r = DataReader(ixData, CONFIG_TRANSACTION_CREATE_DISCRIMINATOR.size)
         val actions = List(r.u32(bigEndian = false).toInt()) { ConfigAction.read(r) }
-        val memo = (if (r.u8().toLong() == 0L) { null } else r.bytes(r.u32(bigEndian = false).toInt()).decodeToString(throwOnInvalidSequence = true))
+        val memo = when (val tag = r.u8().toInt()) { 0 -> null; 1 -> r.bytes(r.u32(bigEndian = false).toInt()).decodeToString(throwOnInvalidSequence = true); else -> error("wrong option tag $tag") }
         val multisig = metas[0].publicKey
         val transaction = metas[1].publicKey
         val creator = metas[2].publicKey
@@ -977,7 +978,7 @@ private fun parseBatchCreate(ixData: ByteArray, metas: List<AccountMeta>, ixProg
     return runCatching {
         val r = DataReader(ixData, BATCH_CREATE_DISCRIMINATOR.size)
         val vaultIndex = r.u8()
-        val memo = (if (r.u8().toLong() == 0L) { null } else r.bytes(r.u32(bigEndian = false).toInt()).decodeToString(throwOnInvalidSequence = true))
+        val memo = when (val tag = r.u8().toInt()) { 0 -> null; 1 -> r.bytes(r.u32(bigEndian = false).toInt()).decodeToString(throwOnInvalidSequence = true); else -> error("wrong option tag $tag") }
         val multisig = metas[0].publicKey
         val batch = metas[1].publicKey
         val creator = metas[2].publicKey
@@ -1031,7 +1032,7 @@ private fun parseProposalCreate(ixData: ByteArray, metas: List<AccountMeta>, ixP
     return runCatching {
         val r = DataReader(ixData, PROPOSAL_CREATE_DISCRIMINATOR.size)
         val transactionIndex = r.u64(bigEndian = false)
-        val draft = (r.u8().toLong() != 0L)
+        val draft = (r.u8().toLong() == 1L)
         val multisig = metas[0].publicKey
         val proposal = metas[1].publicKey
         val creator = metas[2].publicKey
@@ -1125,7 +1126,7 @@ private fun parseSpendingLimitUse(ixData: ByteArray, metas: List<AccountMeta>, i
         val r = DataReader(ixData, SPENDING_LIMIT_USE_DISCRIMINATOR.size)
         val amount = r.u64(bigEndian = false)
         val decimals = r.u8()
-        val memo = (if (r.u8().toLong() == 0L) { null } else r.bytes(r.u32(bigEndian = false).toInt()).decodeToString(throwOnInvalidSequence = true))
+        val memo = when (val tag = r.u8().toInt()) { 0 -> null; 1 -> r.bytes(r.u32(bigEndian = false).toInt()).decodeToString(throwOnInvalidSequence = true); else -> error("wrong option tag $tag") }
         val multisig = metas[0].publicKey
         val member = metas[1].publicKey
         val spendingLimit = metas[2].publicKey

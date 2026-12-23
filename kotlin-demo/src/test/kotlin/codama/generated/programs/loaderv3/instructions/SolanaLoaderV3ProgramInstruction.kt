@@ -75,19 +75,21 @@ sealed class SolanaLoaderV3ProgramInstruction {
 
 /**
  * Decodes [instruction] if it belongs to the program (by default [SolanaLoaderV3Program.PROGRAM_ID]) and its data
- * starts with the discriminator of one of its instructions, else returns null. Every data byte must be read and
- * there must be enough accounts, so a lucky prefix is not enough. Accounts that the IDL does not name are ignored, and
- * signer or writable flags that differ from the IDL are not reported: check [instruction] itself for those.
+ * starts with the discriminator of one of its instructions, else returns null. What was read must give back the same
+ * data bytes and there must be enough accounts, so a lucky prefix is not enough. Accounts that the IDL does not name are
+ * ignored, and signer or writable flags that differ from the IDL are not reported: check [instruction] itself for those.
  *
- * Not recognized (no leading discriminator, several remaining-account lists, or left-out optional accounts that would be ambiguous): close, extendProgram.
+ * Not recognized (no leading discriminator or one that starts like another, several remaining-account lists, or left-out
+ * optional accounts that would be ambiguous): close, extendProgram.
  */
 fun parseSolanaLoaderV3ProgramInstruction(
     instruction: TransactionInstruction,
     programId: SolanaPublicKey = SolanaLoaderV3Program.PROGRAM_ID,
 ): SolanaLoaderV3ProgramInstruction? {
     if (!instruction.programId.bytes.contentEquals(programId.bytes)) return null
-    for (parse in PARSERS) parse(instruction.data, instruction.accounts, programId)?.let { return it }
-    return null
+    val parsed = PARSERS.firstNotNullOfOrNull { parse -> parse(instruction.data, instruction.accounts, programId) } ?: return null
+    val sameData = runCatching { parsed.toInstruction(programId).data.contentEquals(instruction.data) }.getOrDefault(false)
+    return parsed.takeIf { sameData }
 }
 
 private val PARSERS: List<(ByteArray, List<AccountMeta>, SolanaPublicKey) -> SolanaLoaderV3ProgramInstruction?> = listOf(
@@ -121,7 +123,7 @@ private fun parseWrite(ixData: ByteArray, metas: List<AccountMeta>, ixProgramId:
     return runCatching {
         val r = DataReader(ixData, WRITE_DISCRIMINATOR.size)
         val offset = r.u32(bigEndian = false)
-        val bytes = r.bytes(Math.toIntExact(r.u64(bigEndian = false).toLong()))
+        val bytes = r.bytes(java.lang.Math.toIntExact(r.u64(bigEndian = false).toLong()))
         val bufferAccount = metas[0].publicKey
         val bufferAuthority = metas[1].publicKey
         if (r.hasRemaining()) return null

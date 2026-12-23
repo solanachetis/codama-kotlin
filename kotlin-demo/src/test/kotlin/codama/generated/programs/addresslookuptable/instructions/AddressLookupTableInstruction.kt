@@ -60,17 +60,18 @@ sealed class AddressLookupTableInstruction {
 
 /**
  * Decodes [instruction] if it belongs to the program (by default [AddressLookupTableProgram.PROGRAM_ID]) and its data
- * starts with the discriminator of one of its instructions, else returns null. Every data byte must be read and
- * there must be enough accounts, so a lucky prefix is not enough. Accounts that the IDL does not name are ignored, and
- * signer or writable flags that differ from the IDL are not reported: check [instruction] itself for those.
+ * starts with the discriminator of one of its instructions, else returns null. What was read must give back the same
+ * data bytes and there must be enough accounts, so a lucky prefix is not enough. Accounts that the IDL does not name are
+ * ignored, and signer or writable flags that differ from the IDL are not reported: check [instruction] itself for those.
  */
 fun parseAddressLookupTableInstruction(
     instruction: TransactionInstruction,
     programId: SolanaPublicKey = AddressLookupTableProgram.PROGRAM_ID,
 ): AddressLookupTableInstruction? {
     if (!instruction.programId.bytes.contentEquals(programId.bytes)) return null
-    for (parse in PARSERS) parse(instruction.data, instruction.accounts, programId)?.let { return it }
-    return null
+    val parsed = PARSERS.firstNotNullOfOrNull { parse -> parse(instruction.data, instruction.accounts, programId) } ?: return null
+    val sameData = runCatching { parsed.toInstruction(programId).data.contentEquals(instruction.data) }.getOrDefault(false)
+    return parsed.takeIf { sameData }
 }
 
 private val PARSERS: List<(ByteArray, List<AccountMeta>, SolanaPublicKey) -> AddressLookupTableInstruction?> = listOf(
@@ -119,7 +120,7 @@ private fun parseExtendLookupTable(ixData: ByteArray, metas: List<AccountMeta>, 
     if (!ixData.startsWithBytes(EXTEND_LOOKUP_TABLE_DISCRIMINATOR) || metas.size < 4) return null
     return runCatching {
         val r = DataReader(ixData, EXTEND_LOOKUP_TABLE_DISCRIMINATOR.size)
-        val addresses = List(Math.toIntExact(r.u64(bigEndian = false).toLong())) { SolanaPublicKey(r.bytes(32)) }
+        val addresses = List(java.lang.Math.toIntExact(r.u64(bigEndian = false).toLong())) { SolanaPublicKey(r.bytes(32)) }
         val address = metas[0].publicKey
         val authority = metas[1].publicKey
         val payer = metas[2].publicKey

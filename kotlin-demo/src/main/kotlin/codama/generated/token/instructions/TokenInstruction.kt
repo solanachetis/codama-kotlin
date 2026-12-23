@@ -450,17 +450,18 @@ sealed class TokenInstruction {
 
 /**
  * Decodes [instruction] if it belongs to the program (by default [TokenProgram.PROGRAM_ID]) and its data
- * starts with the discriminator of one of its instructions, else returns null. Every data byte must be read and
- * there must be enough accounts, so a lucky prefix is not enough. Accounts that the IDL does not name are ignored, and
- * signer or writable flags that differ from the IDL are not reported: check [instruction] itself for those.
+ * starts with the discriminator of one of its instructions, else returns null. What was read must give back the same
+ * data bytes and there must be enough accounts, so a lucky prefix is not enough. Accounts that the IDL does not name are
+ * ignored, and signer or writable flags that differ from the IDL are not reported: check [instruction] itself for those.
  */
 fun parseTokenInstruction(
     instruction: TransactionInstruction,
     programId: SolanaPublicKey = TokenProgram.PROGRAM_ID,
 ): TokenInstruction? {
     if (!instruction.programId.bytes.contentEquals(programId.bytes)) return null
-    for (parse in PARSERS) parse(instruction.data, instruction.accounts, programId)?.let { return it }
-    return null
+    val parsed = PARSERS.firstNotNullOfOrNull { parse -> parse(instruction.data, instruction.accounts, programId) } ?: return null
+    val sameData = runCatching { parsed.toInstruction(programId).data.contentEquals(instruction.data) }.getOrDefault(false)
+    return parsed.takeIf { sameData }
 }
 
 private val PARSERS: List<(ByteArray, List<AccountMeta>, SolanaPublicKey) -> TokenInstruction?> = listOf(
@@ -504,7 +505,7 @@ private fun parseInitializeMint(ixData: ByteArray, metas: List<AccountMeta>, ixP
         val r = DataReader(ixData, INITIALIZE_MINT_DISCRIMINATOR.size)
         val decimals = r.u8()
         val mintAuthority = SolanaPublicKey(r.bytes(32))
-        val freezeAuthority = (if (r.u8().toLong() == 0L) { null } else SolanaPublicKey(r.bytes(32)))
+        val freezeAuthority = when (val tag = r.u8().toInt()) { 0 -> null; 1 -> SolanaPublicKey(r.bytes(32)); else -> error("wrong option tag $tag") }
         val mint = metas[0].publicKey
         val rent = metas[1].publicKey
         if (r.hasRemaining()) return null
@@ -598,7 +599,7 @@ private fun parseSetAuthority(ixData: ByteArray, metas: List<AccountMeta>, ixPro
     return runCatching {
         val r = DataReader(ixData, SET_AUTHORITY_DISCRIMINATOR.size)
         val authorityType = AuthorityType.entries[r.u8().toInt()]
-        val newAuthority = (if (r.u8().toLong() == 0L) { null } else SolanaPublicKey(r.bytes(32)))
+        val newAuthority = when (val tag = r.u8().toInt()) { 0 -> null; 1 -> SolanaPublicKey(r.bytes(32)); else -> error("wrong option tag $tag") }
         val owned = metas[0].publicKey
         val owner = metas[1].publicKey
         val ownerIsSigner = metas[1].isSigner
@@ -828,7 +829,7 @@ private fun parseInitializeMint2(ixData: ByteArray, metas: List<AccountMeta>, ix
         val r = DataReader(ixData, INITIALIZE_MINT2_DISCRIMINATOR.size)
         val decimals = r.u8()
         val mintAuthority = SolanaPublicKey(r.bytes(32))
-        val freezeAuthority = (if (r.u8().toLong() == 0L) { null } else SolanaPublicKey(r.bytes(32)))
+        val freezeAuthority = when (val tag = r.u8().toInt()) { 0 -> null; 1 -> SolanaPublicKey(r.bytes(32)); else -> error("wrong option tag $tag") }
         val mint = metas[0].publicKey
         if (r.hasRemaining()) return null
         TokenInstruction.InitializeMint2(mint = mint, decimals = decimals, mintAuthority = mintAuthority, freezeAuthority = freezeAuthority)
@@ -907,7 +908,7 @@ private fun parseUnwrapLamports(ixData: ByteArray, metas: List<AccountMeta>, ixP
     if (!ixData.startsWithBytes(UNWRAP_LAMPORTS_DISCRIMINATOR) || metas.size < 3) return null
     return runCatching {
         val r = DataReader(ixData, UNWRAP_LAMPORTS_DISCRIMINATOR.size)
-        val amount = (if (r.u8().toLong() == 0L) { null } else r.u64(bigEndian = false))
+        val amount = when (val tag = r.u8().toInt()) { 0 -> null; 1 -> r.u64(bigEndian = false); else -> error("wrong option tag $tag") }
         val source = metas[0].publicKey
         val destination = metas[1].publicKey
         val authority = metas[2].publicKey

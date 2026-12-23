@@ -129,7 +129,11 @@ async function instructionCase(ix, types, build, mode, accountsInJs = {}) {
   // Defaults only the app knows are required in Kotlin, and the JS client has them in its async builder.
   const known = (d) => d && ['publicKeyValueNode', 'integerValueNode', 'noneValueNode', 'booleanValueNode'].includes(d.kind);
   for (const a of ix.accounts ?? []) {
-    if (bare && (a.isOptional || known(a.defaultValue))) continue;
+    if (bare && (a.isOptional || known(a.defaultValue))) {
+      // Kotlin wants to be told that an account is left out when the IDL gives it a default.
+      if (a.isOptional && a.defaultValue && !known(a.defaultValue)) kt.push(`${a.identifier} = null`);
+      continue;
+    }
     if (auto && a.defaultValue?.kind === 'pdaValueNode') continue;
     const key = address(100 + sampler.next++);
     input[accountsInJs[a.identifier] ?? a.identifier] = a.isSigner ? createNoopSigner(key) : key;

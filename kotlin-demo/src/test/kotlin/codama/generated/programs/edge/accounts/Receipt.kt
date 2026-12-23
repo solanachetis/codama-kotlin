@@ -14,9 +14,9 @@ data class Receipt(
     internal fun write(w: DataWriter) {
         w.u8(2u)
         w.u64(rawAmount, bigEndian = false)
-        val v3 = DataWriter().also { w -> config.write(w) }.toByteArray()
-        w.u32(v3.size.toUInt(), bigEndian = false)
-        w.bytes(v3)
+        val v4 = DataWriter().also { w -> config.write(w) }.toByteArray()
+        w.u32(v4.size.toUInt(), bigEndian = false)
+        w.bytes(v4)
     }
 
     fun encode(): ByteArray = DataWriter().also { write(it) }.toByteArray()

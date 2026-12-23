@@ -107,6 +107,11 @@ export class RenderContext {
     }
   }
 
+  /** Reports constants that get the same name: `a_bc` and `a_b_c` are both `A_BC`. */
+  checkConstants(where: string, names: readonly string[]): void {
+    for (const name of new Set(names.filter((n, i) => names.indexOf(n) !== i))) this.unsupported.push(`two constants named ${name} (${where})`);
+  }
+
   /** How to write a Kotlin, Java or web3-solana class in the code being rendered. */
   std(name: string): string {
     return this.shadowed.has(name) ? STANDARD[name] : name;

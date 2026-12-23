@@ -145,16 +145,19 @@ cd kotlin-demo
 ## Current Limits (Honest List)
 
 - **Token-2022 is not supported yet:** its extensions, `zeroableOptionTypeNode`, `remainderOptionTypeNode`, `mapTypeNode` and `setTypeNode` are missing.
-- **Not generated:** events, constants, sub-instructions, the data an instruction returns (`returnData`) and plugins other than `codama.resolver` are left out. Everything else either works or stops the generation with an error.
-- **Refused for now:** text or structs with a fixed size, `transforms` on a shared struct or enum itself (put them on the links to it), instruction or account data that is not a struct, lists that end with a marker (`sentinelCountNode`), an option directly inside an option, and lists of extra accounts where only some of them sign.
+- **Not generated:** events, constants, sub-instructions, the data an instruction returns (`returnData`) and plugins other than `codama.resolver` are left out.
+- **Left out too, because the bytes do not depend on it:** units, scales and ticks (a fixed-point number is its raw integer, a date its raw number), the `status` of an instruction (deprecated or not), `byteDeltas`, the links from an account to its type or PDA, and defaults that are not constants in shared types and accounts. Discriminator nodes are not read either: a discriminator is known by its constant field. One that has no constant is an ordinary parameter.
+- **Refused for now:** text that is not UTF-8, text or structs with a fixed size, constant bytes that do not fill their fixed size, constants inside an enum variant, an enum written inside a field (share it as a type), custom numbers in an enum without data, `transforms` on a shared struct or enum itself (put them on the links to it), instruction or account data that is not a struct, lists that end with a marker (`sentinelCountNode`), an option directly inside an option, lists of extra accounts where only some of them sign, and an account or PDA seed named `program_id`.
 - **Names follow the casing of Codama 2:** `transfer_tokens` becomes `transferTokens` and `getURL` becomes `getUrl`. Two names that become the same one are refused.
+- **Parsers do not guess between discriminators:** when one starts like another one, neither instruction is recognized, nor is data that the builder would not write the same way. The comment of the parser lists the instructions it does not recognize, and the ones that nothing marks: their data may look like another instruction. When no instruction can be recognized, there is no parser.
 - **Parsers read what the IDL describes:** extra accounts and different signer or writable flags are not reported, so a wallet guard must also look at the original instruction.
 - **Codama 2 IDLs only**, tested with the release candidate `2.0.0-rc.1`. Codama 1.x IDLs must be converted first (see Quickstart).
 - **`codama run` fails on Windows** in that release candidate, before it reaches the renderer: use the `codama-kotlin` command there.
-- **Defaults that only the app knows** (payer, identity, resolvers, bumps) are required parameters in Kotlin. So are accounts computed from nested data, such as `config.fees[0]`.
-- **Additional programs:** only PDAs from `additionalPrograms` are generated (not their instructions).
+- **Defaults that Kotlin does not compute** are required parameters. Among them: the ones only the app knows (payer, identity, resolvers, bumps), the address of a program (`programLinkNode`, `programIdValueNode`), lists and other values with several parts, PDAs written inside an account instead of linked (as the Anchor converter does for associated token accounts), and accounts computed from nested data, such as `config.fees[0]`. When such an account is optional, `null` leaves it out.
+- **Additional programs:** only PDAs from `additionalPrograms` are generated (not their instructions), and not the ones whose seeds use a type of that program: those are refused.
+- **"The program ID" as a seed** is not supported when the address belongs to another program, because the Codama specification and its official JavaScript renderer do not agree on which program it is. A PDA with another `programId` is refused; an account whose default changes the program is a required parameter.
 - **Gradle plugin:** not yet packaged as a Gradle plugin — run the Codama visitor / CLI and commit or wire a Gradle exec task.
-- **Fail-fast guarantee:** any unsupported node fails generation cleanly with a list of missing node kinds.
+- **Fail-fast:** everything that is not in this list either works or stops the generation with a message that says what is not supported.
 
 ---
 
