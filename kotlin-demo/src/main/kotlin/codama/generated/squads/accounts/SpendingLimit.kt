@@ -97,8 +97,8 @@ data class SpendingLimit(
             val f7 = r.u64(bigEndian = false)
             val f8 = r.i64(bigEndian = false)
             val f9 = r.u8()
-            val f10 = List(r.u32(bigEndian = false).toInt()) { SolanaPublicKey(r.bytes(32)) }
-            val f11 = List(r.u32(bigEndian = false).toInt()) { SolanaPublicKey(r.bytes(32)) }
+            val f10 = List(r.u32().toInt()) { SolanaPublicKey(r.bytes(32)) }
+            val f11 = List(r.u32().toInt()) { SolanaPublicKey(r.bytes(32)) }
             return SpendingLimit(multisig = f1, createKey = f2, vaultIndex = f3, mint = f4, amount = f5, period = f6, remainingAmount = f7, lastReset = f8, bump = f9, members = f10, destinations = f11)
         }
 

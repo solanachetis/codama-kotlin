@@ -3,7 +3,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import {
-  addEncoderSizePrefix, fixEncoderSize, getAddressDecoder, getAddressEncoder, getBase16Encoder, getI64Encoder, getProgramDerivedAddress, getU16Encoder,
+  getAddressDecoder, getAddressEncoder, getBase16Encoder, getI64Encoder, getProgramDerivedAddress, getU16Encoder,
   getU32Encoder, getU64Encoder, getU8Encoder, getUtf8Encoder, createNoopSigner, some, none, AccountRole, Endian,
 } from '@solana/kit';
 import * as token from '@solana-program/token';
@@ -87,10 +87,10 @@ const seedEncoders = {
   u64: (v) => getU64Encoder().encode(BigInt(v)),
 };
 const squads = async (id, pdaName, values) => {
-  const pda = squadsIdl.program.pdas.find((p) => p.identifier === pdaName);
+  const pda = squadsIdl.program.pdas.find((p) => p.name === pdaName);
   const seeds = pda.seeds.map((s) => {
     if (s.kind === 'constantPdaSeedNode') return getUtf8Encoder().encode(s.value.string);
-    return seedEncoders[s.type.kind === 'integerTypeNode' ? s.type.format : s.type.kind](values[s.identifier]);
+    return seedEncoders[s.type.kind === 'numberTypeNode' ? s.type.format : s.type.kind](values[s.name]);
   });
   const [address, bump] = await getProgramDerivedAddress({ programAddress: squadsIdl.program.publicKey, seeds });
   return { id, pda: pdaName, seeds: values, address, bump };
@@ -103,29 +103,23 @@ const numberEncoder = (t) => {
 };
 const constantBytes = (s) => {
   const v = s.value;
-  const [encoder, value] = {
-    programIdValueNode: () => [getAddressEncoder(), seedsIdl.program.publicKey],
-    stringValueNode: () => [getUtf8Encoder(), v.string],
-    bytesValueNode: () => [v.encoding === 'base16' ? getBase16Encoder() : getUtf8Encoder(), v.data],
-    publicKeyValueNode: () => [getAddressEncoder(), v.publicKey],
-    integerValueNode: () => [numberEncoder(s.type), Number(v.value)],
-  }[v.kind]();
-  const transformed = (s.type.transforms ?? []).reduce((inner, t) => ({
-    sizePrefixTransformNode: () => addEncoderSizePrefix(inner, numberEncoder(t.prefix)),
-    fixedSizeTransformNode: () => fixEncoderSize(inner, t.size),
-  }[t.kind]()), encoder);
-  return transformed.encode(value);
+  if (v.kind === 'programIdValueNode') return getAddressEncoder().encode(seedsIdl.program.publicKey);
+  if (v.kind === 'stringValueNode') return getUtf8Encoder().encode(v.string);
+  if (v.kind === 'bytesValueNode') return v.encoding === 'base16' ? getBase16Encoder().encode(v.data) : getUtf8Encoder().encode(v.data);
+  if (v.kind === 'publicKeyValueNode') return getAddressEncoder().encode(v.publicKey);
+  if (v.kind === 'numberValueNode') return numberEncoder(s.type).encode(v.number);
+  throw new Error(`no Kit encoder for ${v.kind}`);
 };
 const variableBytes = (s, value) => {
   if (s.type.kind === 'publicKeyTypeNode') return getAddressEncoder().encode(value);
   if (s.type.kind === 'stringTypeNode') return getUtf8Encoder().encode(value);
   if (s.type.kind === 'bytesTypeNode') return getBase16Encoder().encode(value);
-  if (s.type.kind === 'integerTypeNode') return numberEncoder(s.type).encode(s.type.format === 'i64' ? BigInt(value) : value);
+  if (s.type.kind === 'numberTypeNode') return numberEncoder(s.type).encode(s.type.format === 'i64' ? BigInt(value) : value);
   throw new Error(`no Kit encoder for ${s.type.kind}`);
 };
 const seedCase = async (id, pdaName, values = {}) => {
-  const pda = seedsIdl.program.pdas.find((p) => p.identifier === pdaName);
-  const seeds = pda.seeds.map((s) => (s.kind === 'constantPdaSeedNode' ? constantBytes(s) : variableBytes(s, values[s.identifier])));
+  const pda = seedsIdl.program.pdas.find((p) => p.name === pdaName);
+  const seeds = pda.seeds.map((s) => (s.kind === 'constantPdaSeedNode' ? constantBytes(s) : variableBytes(s, values[s.name])));
   const [address, bump] = await getProgramDerivedAddress({ programAddress: seedsIdl.program.publicKey, seeds });
   return { id, pda: pdaName, seeds: values, address, bump };
 };
@@ -135,8 +129,6 @@ const seedPdas = await Promise.all([
   seedCase('constantUtf8Bytes', 'constantUtf8Bytes'),
   seedCase('constantPublicKey', 'constantPublicKey'),
   seedCase('constantNumber', 'constantNumber'),
-  seedCase('constantPrefixedString', 'constantPrefixedString'),
-  seedCase('constantPrefixedBytes', 'constantPrefixedBytes'),
   seedCase('programIdSeed', 'programIdSeed'),
   seedCase('variableString', 'variableString', { label: 'Seeker ✓ é' }),
   seedCase('variableStringEmpty', 'variableString', { label: '' }),

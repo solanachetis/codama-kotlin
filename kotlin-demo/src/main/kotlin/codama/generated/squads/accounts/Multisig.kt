@@ -85,9 +85,9 @@ data class Multisig(
             val f4 = r.u32(bigEndian = false)
             val f5 = r.u64(bigEndian = false)
             val f6 = r.u64(bigEndian = false)
-            val f7 = when (val tag = r.u8().toInt()) { 0 -> null; 1 -> SolanaPublicKey(r.bytes(32)); else -> error("wrong option tag $tag") }
+            val f7 = (if (r.u8().toLong() == 0L) { null } else SolanaPublicKey(r.bytes(32)))
             val f8 = r.u8()
-            val f9 = List(r.u32(bigEndian = false).toInt()) { Member.read(r) }
+            val f9 = List(r.u32().toInt()) { Member.read(r) }
             return Multisig(createKey = f1, configAuthority = f2, threshold = f3, timeLock = f4, transactionIndex = f5, staleTransactionIndex = f6, rentCollector = f7, bump = f8, members = f9)
         }
 

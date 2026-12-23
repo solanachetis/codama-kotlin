@@ -15,13 +15,11 @@ import codama.generated.token.types.*
  *
  * @param source The source account.
  * @param owner The source account owner or its multisignature.
- * @param ownerIsSigner Whether `owner` signs this instruction.
  */
 fun revokeInstruction(
     source: SolanaPublicKey,
     owner: SolanaPublicKey,
     multiSigners: List<SolanaPublicKey> = emptyList(),
-    ownerIsSigner: Boolean = multiSigners.isEmpty(),
     programId: SolanaPublicKey = TokenProgram.PROGRAM_ID,
 ): TransactionInstruction {
     val w = DataWriter()
@@ -30,7 +28,7 @@ fun revokeInstruction(
         programId,
         buildList {
             add(AccountMeta(source, isSigner = false, isWritable = true))
-            add(AccountMeta(owner, isSigner = ownerIsSigner, isWritable = false))
+            add(AccountMeta(owner, isSigner = multiSigners.isEmpty(), isWritable = false))
             multiSigners.forEach { add(AccountMeta(it, isSigner = true, isWritable = false)) }
         },
         w.toByteArray(),

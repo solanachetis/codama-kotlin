@@ -7,10 +7,10 @@ function minimalRoot(overrides = {}) {
   return {
     kind: 'rootNode',
     standard: 'codama',
-    version: '2.0.0',
+    version: '1.0.0',
     program: {
       kind: 'programNode',
-      identifier: 'demoVault',
+      name: 'demoVault',
       publicKey: '11111111111111111111111111111111',
       version: '0.1.0',
       accounts: [],
@@ -30,12 +30,12 @@ describe('codama-kotlin visitor', () => {
       accounts: [
         {
           kind: 'accountNode',
-          identifier: 'poolState',
+          name: 'poolState',
           data: {
             kind: 'structTypeNode',
             fields: [
-              { kind: 'structFieldTypeNode', identifier: 'liquidity', type: { kind: 'integerTypeNode', format: 'u128', endian: 'le' } },
-              { kind: 'structFieldTypeNode', identifier: 'delta', type: { kind: 'integerTypeNode', format: 'i128', endian: 'be' } },
+              { kind: 'structFieldTypeNode', name: 'liquidity', type: { kind: 'numberTypeNode', format: 'u128', endian: 'le' } },
+              { kind: 'structFieldTypeNode', name: 'delta', type: { kind: 'numberTypeNode', format: 'i128', endian: 'be' } },
             ],
           },
         },
@@ -61,47 +61,44 @@ describe('codama-kotlin visitor', () => {
       pdas: [
         {
           kind: 'pdaNode',
-          identifier: 'vault',
+          name: 'vault',
           seeds: [
             { kind: 'constantPdaSeedNode', type: { kind: 'stringTypeNode', encoding: 'utf8' }, value: { kind: 'stringValueNode', string: 'vault' } },
-            { kind: 'variablePdaSeedNode', identifier: 'owner', type: { kind: 'publicKeyTypeNode' } },
+            { kind: 'variablePdaSeedNode', name: 'owner', type: { kind: 'publicKeyTypeNode' } },
           ],
         },
       ],
       instructions: [
         {
           kind: 'instructionNode',
-          identifier: 'deposit',
+          name: 'deposit',
           accounts: [
-            { kind: 'instructionAccountNode', identifier: 'owner', isWritable: true, isSigner: true, isOptional: false },
+            { kind: 'instructionAccountNode', name: 'owner', isWritable: true, isSigner: true, isOptional: false },
             {
               kind: 'instructionAccountNode',
-              identifier: 'vault',
+              name: 'vault',
               isWritable: true,
               isSigner: false,
               isOptional: false,
               defaultValue: {
                 kind: 'pdaValueNode',
-                pda: { kind: 'pdaLinkNode', identifier: 'vault' },
+                pda: { kind: 'pdaLinkNode', name: 'vault' },
                 seeds: [
-                  { kind: 'pdaSeedValueNode', identifier: 'owner', value: { kind: 'accountValueNode', identifier: 'owner' } },
+                  { kind: 'pdaSeedValueNode', name: 'owner', value: { kind: 'accountValueNode', name: 'owner' } },
                 ],
               },
             },
           ],
-          data: {
-            kind: 'structTypeNode',
-            fields: [
-              {
-                kind: 'structFieldTypeNode',
-                identifier: 'discriminator',
-                type: { kind: 'integerTypeNode', format: 'u8' },
-                defaultValue: { kind: 'integerValueNode', value: '1' },
-                defaultValueStrategy: 'omitted',
-              },
-              { kind: 'structFieldTypeNode', identifier: 'amount', type: { kind: 'integerTypeNode', format: 'u64' } },
-            ],
-          },
+          arguments: [
+            {
+              kind: 'instructionArgumentNode',
+              name: 'discriminator',
+              type: { kind: 'numberTypeNode', format: 'u8', endian: 'le' },
+              defaultValue: { kind: 'numberValueNode', number: 1 },
+              defaultValueStrategy: 'omitted',
+            },
+            { kind: 'instructionArgumentNode', name: 'amount', type: { kind: 'numberTypeNode', format: 'u64', endian: 'le' } },
+          ],
         },
       ],
     });
@@ -115,7 +112,7 @@ describe('codama-kotlin visitor', () => {
     assert.match(depositFile, /fun depositInstruction\(/);
     assert.match(depositFile, /suspend fun depositInstructionAsync\(/);
     assert.match(depositFile, /vault: SolanaPublicKey\? = null,/);
-    assert.match(depositFile, /val resolvedVault = vault \?: findVaultPda\(owner = owner, programId = programId\)\n/);
+    assert.match(depositFile, /val resolvedVault = vault \?: findVaultPda\(owner = owner\)\.publicKey/);
   });
 
   it('supports shared runtimePackage without duplicating DataIo.kt', () => {
@@ -150,7 +147,7 @@ describe('codama-kotlin visitor', () => {
       definedTypes: [
         {
           kind: 'definedTypeNode',
-          identifier: 'weird',
+          name: 'weird',
           type: { kind: 'mapTypeNode' },
         },
       ],

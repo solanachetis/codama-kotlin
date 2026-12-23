@@ -18,7 +18,6 @@ import codama.generated.token.types.*
  * @param delegate The delegate.
  * @param owner The source account owner or its multisignature account.
  * @param amount The amount of tokens the delegate is approved for.
- * @param ownerIsSigner Whether `owner` signs this instruction.
  */
 fun approveInstruction(
     source: SolanaPublicKey,
@@ -26,7 +25,6 @@ fun approveInstruction(
     owner: SolanaPublicKey,
     amount: ULong,
     multiSigners: List<SolanaPublicKey> = emptyList(),
-    ownerIsSigner: Boolean = multiSigners.isEmpty(),
     programId: SolanaPublicKey = TokenProgram.PROGRAM_ID,
 ): TransactionInstruction {
     val w = DataWriter()
@@ -37,7 +35,7 @@ fun approveInstruction(
         buildList {
             add(AccountMeta(source, isSigner = false, isWritable = true))
             add(AccountMeta(delegate, isSigner = false, isWritable = false))
-            add(AccountMeta(owner, isSigner = ownerIsSigner, isWritable = false))
+            add(AccountMeta(owner, isSigner = multiSigners.isEmpty(), isWritable = false))
             multiSigners.forEach { add(AccountMeta(it, isSigner = true, isWritable = false)) }
         },
         w.toByteArray(),

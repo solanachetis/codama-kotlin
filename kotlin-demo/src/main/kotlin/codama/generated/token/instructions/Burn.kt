@@ -17,7 +17,6 @@ import codama.generated.token.types.*
  * @param account The account to burn from.
  * @param mint The token mint.
  * @param authority The account's owner/delegate or its multisignature account.
- * @param authorityIsSigner Whether `authority` signs this instruction.
  */
 fun burnInstruction(
     account: SolanaPublicKey,
@@ -25,7 +24,6 @@ fun burnInstruction(
     authority: SolanaPublicKey,
     amount: ULong,
     multiSigners: List<SolanaPublicKey> = emptyList(),
-    authorityIsSigner: Boolean = multiSigners.isEmpty(),
     programId: SolanaPublicKey = TokenProgram.PROGRAM_ID,
 ): TransactionInstruction {
     val w = DataWriter()
@@ -36,7 +34,7 @@ fun burnInstruction(
         buildList {
             add(AccountMeta(account, isSigner = false, isWritable = true))
             add(AccountMeta(mint, isSigner = false, isWritable = true))
-            add(AccountMeta(authority, isSigner = authorityIsSigner, isWritable = false))
+            add(AccountMeta(authority, isSigner = multiSigners.isEmpty(), isWritable = false))
             multiSigners.forEach { add(AccountMeta(it, isSigner = true, isWritable = false)) }
         },
         w.toByteArray(),

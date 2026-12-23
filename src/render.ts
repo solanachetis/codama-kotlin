@@ -1,15 +1,12 @@
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { rootNodeVisitor, type RootNode, type Visitor } from 'codama';
 import { RenderContext, type RenderKotlinOptions } from './context.js';
 import { renderDataIo } from './dataIo.js';
 import { renderInstructions } from './instructions.js';
-import { fileHeader, kdoc, ktString, pascal, screaming } from './naming.js';
-import { fromV2, idlKind } from './fromV2.js';
-import { normalizeRoot } from './normalize.js';
-import { writeGenerated } from './output.js';
-import { checkNames, checkPackage } from './validate.js';
+import { fileHeader, kdoc, pascal, screaming } from './naming.js';
 import { renderPdas } from './pdas.js';
-import { hasData, ktType, sealedEnum, structClass } from './types.js';
+import { hasData, sealedEnum, structClass } from './types.js';
 
 export interface RenderResult {
   readonly files: Map<string, string>;
@@ -24,45 +21,17 @@ export interface RenderResult {
   };
 }
 
-/** Reports two files with the same path. Windows and macOS do not tell upper case from lower case. */
-class FileMap extends Map<string, string> {
-  private readonly paths = new Set<string>();
-
-  constructor(private readonly unsupported: string[]) {
-    super();
-  }
-
-  override set(path: string, content: string): this {
-    const key = path.toLowerCase();
-    if (this.paths.has(key)) this.unsupported.push(`two generated files named ${path}`);
-    this.paths.add(key);
-    return super.set(path, content);
-  }
-}
-
-function checkVersion(version: string): void {
-  const major = Number.parseInt(version, 10);
-  if (major === 2) return;
-  const advice = major === 1 ? '. Convert this one first: npx codama upgrade <idl.json>' : '';
-  throw new Error(`codama-kotlin reads Codama 2 IDLs, not Codama ${version}${advice}`);
-}
-
 /**
  * Pure renderer: turns a Codama `RootNode` into a map of relative Kotlin file paths -> contents.
- * Throws if the IDL is not a Codama 2 one, or contains any node that is not yet supported (fail-fast).
+ * Throws if the IDL contains any Codama node that is not yet supported (fail-fast).
  */
 export function renderKotlinFiles(root: RootNode, options: RenderKotlinOptions): RenderResult {
   if (!root || root.kind !== 'rootNode') {
     throw new Error('Expected a Codama rootNode');
   }
 
-  checkVersion(root.version);
-
-  checkPackage(options.packageName);
-  if (options.runtimePackage) checkPackage(options.runtimePackage);
-  const ctx = new RenderContext(normalizeRoot(fromV2(root)), options);
-  checkNames(ctx);
-  const files = new FileMap(ctx.unsupported);
+  const ctx = new RenderContext(root, options);
+  const files = new Map<string, string>();
   const relPath = (sub: string, file: string, pkg = ctx.basePackage): string =>
     join(...pkg.split('.'), ...(sub ? [sub] : []), file);
 
@@ -88,22 +57,15 @@ ${kdoc(ctx.program.docs)}object ${ctx.programObject} {
   // Defined types
   for (const t of ctx.program.definedTypes) {
     const name = pascal(t.name);
-    ctx.checkClassName('type', t.name);
     let body: string;
     if (t.type.kind === 'enumTypeNode' && hasData(t.type)) {
       body = sealedEnum(ctx, name, t.type, t.docs);
     } else if (t.type.kind === 'enumTypeNode') {
-      // Read and written by position, so a custom number would give wrong bytes.
-      if ((t.type.variants ?? []).some((v: any, i: number) => (v.discriminator ?? i) !== i)) {
-        ctx.unsupported.push(`custom discriminator in an enum without data (${t.name})`);
-      }
-      ctx.checkConstants(name, t.type.variants.map((v: any) => screaming(v.name)));
       body = `${kdoc(t.docs)}enum class ${name} {\n${(t.type.variants || []).map((v: any) => `${kdoc(v.docs, '    ')}    ${screaming(v.name)},`).join('\n')}\n}\n`;
     } else if (t.type.kind === 'structTypeNode') {
       body = structClass(ctx, name, t.type, t.docs);
     } else {
-      // An alias: written in place where it is used. Kotlin only needs a class for the struct it may contain.
-      ktType(ctx, t.type, t.name);
+      ctx.unsupported.push(`defined type ${t.type.kind}`);
       continue;
     }
     const imports = [
@@ -114,15 +76,9 @@ ${kdoc(ctx.program.docs)}object ${ctx.programObject} {
     files.set(relPath('types', `${name}.kt`), `${fileHeader(ctx.program.name, ctx.basePackage, 'types', imports)}\n${body}`);
   }
 
-  // Accounts. Their classes hide the types with the same name.
-  ctx.shadowed = new Set(ctx.program.accounts.map((a) => pascal(a.name)));
+  // Accounts
   for (const a of ctx.program.accounts) {
-    ctx.checkClassName('account', a.name);
     const name = pascal(a.name);
-    if (a.data?.kind !== 'structTypeNode') {
-      ctx.unsupported.push(`account data ${idlKind(a.data)} (${a.name})`);
-      continue;
-    }
     const extra = a.size != null ? `        const val SIZE: Int = ${a.size}\n\n` : '';
     const body = structClass(ctx, name, a.data, a.docs, extra);
     const imports = [
@@ -134,27 +90,21 @@ ${kdoc(ctx.program.docs)}object ${ctx.programObject} {
     files.set(relPath('accounts', `${name}.kt`), `${fileHeader(ctx.program.name, ctx.basePackage, 'accounts', imports)}\n${body}`);
   }
 
-  ctx.shadowed = new Set();
-
   // Errors
   if (ctx.program.errors.length) {
     const name = `${ctx.programName}Error`;
-    ctx.checkConstants(name, ctx.program.errors.map((e: any) => screaming(e.name)));
-    // A program may use any u32: beyond an Int, all the codes become Longs.
-    const long = ctx.program.errors.some((e: any) => e.code > 0x7fffffff);
-    const type = long ? 'Long' : 'Int';
     const entries = ctx.program.errors
-      .map((e: any) => `${kdoc(e.docs, '    ')}    ${screaming(e.name)}(${e.code}${long ? 'L' : ''}, ${ktString(e.message ?? '')}),`)
+      .map((e: any) => `${kdoc(e.docs, '    ')}    ${screaming(e.name)}(${e.code}, ${JSON.stringify(e.message)}),`)
       .join('\n');
     files.set(
       relPath('errors', `${name}.kt`),
       `${fileHeader(ctx.program.name, ctx.basePackage, 'errors', [])}
-enum class ${name}(val code: ${type}, val description: String) {
+enum class ${name}(val code: Int, val description: String) {
 ${entries}
     ;
 
     companion object {
-        fun fromCode(code: ${type}): ${name}? = entries.firstOrNull { it.code == code }
+        fun fromCode(code: Int): ${name}? = entries.firstOrNull { it.code == code }
     }
 }
 `,
@@ -167,9 +117,8 @@ ${entries}
   // Instructions + parsers
   renderInstructions(ctx, files, relPath);
 
-  // Inline structs discovered while rendering instructions (e.g. batch items). Rendering one may add another.
+  // Inline structs discovered while rendering instructions (e.g. batch items)
   for (const { name, struct } of ctx.inlineStructs) {
-    ctx.checkClassName('type', name);
     const body = structClass(ctx, name, struct, []);
     const imports = [
       'com.solana.publickey.SolanaPublicKey',
@@ -184,13 +133,16 @@ ${entries}
   }
 
   // Only import the types package when it exists.
-  const typesDir = relPath('types', '');
-  const hasTypes = [...files.keys()].some((path) => path.startsWith(typesDir));
-  const typesImport = `import ${ctx.basePackage}.types.*\n`;
-  const finished = new Map([...files].map(([path, content]) => [path, hasTypes ? content : content.replace(typesImport, '')]));
+  const hasTypes = ctx.program.definedTypes.length > 0 || ctx.inlineStructs.length > 0;
+  if (!hasTypes) {
+    const typesImport = `import ${ctx.basePackage}.types.*\n`;
+    for (const [path, content] of files) {
+      files.set(path, content.replace(typesImport, ''));
+    }
+  }
 
   return {
-    files: finished,
+    files,
     programName: ctx.program.name,
     stats: {
       files: files.size,
@@ -198,7 +150,7 @@ ${entries}
       accounts: ctx.program.accounts.length,
       definedTypes: ctx.program.definedTypes.length,
       errors: ctx.program.errors.length,
-      pdas: ctx.pdas.length,
+      pdas: ctx.pdaMap.size,
     },
   };
 }
@@ -209,13 +161,6 @@ ${entries}
  */
 export function getRenderMapVisitor(options: RenderKotlinOptions): Visitor<Map<string, string>, 'rootNode'> {
   return rootNodeVisitor((root) => renderKotlinFiles(root, options).files);
-}
-
-/** Generates the client of a program and writes it to `outDir`. */
-export function writeKotlinFiles(root: RootNode, outDir: string, options: RenderKotlinOptions): RenderResult {
-  const result = renderKotlinFiles(root, options);
-  writeGenerated(outDir, options.packageName, result.programName, result.files, options.deleteFolderBeforeRendering ?? true);
-  return result;
 }
 
 /**
@@ -231,5 +176,17 @@ export function writeKotlinFiles(root: RootNode, outDir: string, options: Render
  * ```
  */
 export function renderVisitor(outDir: string, options: RenderKotlinOptions): Visitor<RenderResult, 'rootNode'> {
-  return rootNodeVisitor((root) => writeKotlinFiles(root, outDir, options));
+  return rootNodeVisitor((root) => {
+    const result = renderKotlinFiles(root, options);
+    const pkgDir = join(outDir, ...options.packageName.split('.'));
+    if (options.deleteFolderBeforeRendering ?? true) {
+      rmSync(pkgDir, { recursive: true, force: true });
+    }
+    for (const [rel, content] of result.files) {
+      const fullPath = join(outDir, rel);
+      mkdirSync(join(fullPath, '..'), { recursive: true });
+      writeFileSync(fullPath, content, 'utf8');
+    }
+    return result;
+  });
 }
