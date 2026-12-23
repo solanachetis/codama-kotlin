@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { sep } from 'node:path';
 import { renderKotlinFiles } from '../dist/index.js';
 import { camelCase, fromV2 } from '../dist/fromV2.js';
 
@@ -59,6 +60,21 @@ describe('Codama 2: what the spec writes differently', () => {
     assert.match(code, /w\.u32\(v\d+\.size\.toUInt\(\), bigEndian = false\)/);
     // The prefix counts the 32 bytes, so it is written around them.
     assert.match(code, /require\(v\d+\.size == 32\).*toByteArray\(\)\n\s+w\.u8\(w\.fits\(/);
+  });
+
+  it('applies the transforms of a link around the shared type', () => {
+    const code = file(render({ definedTypes: [
+      defined('point', struct(field('x', u8))),
+      defined('label', { kind: 'stringTypeNode', encoding: 'utf8', transforms: [sizePrefix(u8)] }),
+      defined('box', struct(
+        field('at', { ...link('point'), transforms: [sizePrefix(int('u32'))] }),
+        field('name', { ...link('label'), transforms: [sizePrefix(int('u16'))] }),
+      )),
+    ] }), 'Box.kt');
+    assert.match(code, /val at: Point,\n    val name: String,/);
+    assert.match(code, /val (v\d+) = DataWriter\(\)\.also \{ w -> at\.write\(w\) \}\.toByteArray\(\)\n\s+w\.u32\(\1\.size/);
+    // The u8 of the shared type is inside, the u16 of the link is in front.
+    assert.match(code, /w\.u8\(w\.fits\([^\n]*toByteArray\(\)\n\s+w\.u16\(/);
   });
 
   it('is little-endian unless told otherwise', () => {
@@ -125,6 +141,59 @@ describe('Codama 2: what the spec writes differently', () => {
   });
 });
 
+describe('Codama 2: data that is a shared type', () => {
+  const discriminator = field('kind', u8, constant(integer('3')));
+  const args = defined('transfer_args', struct(discriminator, field('raw_amount', int('u64')), field('memo', struct(field('x', u8)))));
+  const same = (shared, inline, name) => assert.equal(file(render(shared), name), file(render(inline), name));
+
+  it('gives an instruction the parameters of the struct', () => {
+    const go = (data) => ({ definedTypes: [args], instructions: [instruction('go', { data })] });
+    const code = file(render(go(link('transfer_args'))), 'Go.kt');
+    assert.match(code, /fun goInstruction\(\n    rawAmount: ULong,\n    memo: GoMemo,\n    programId/);
+    for (const name of ['Go.kt', 'DemoInstruction.kt', 'GoMemo.kt']) same(go(link('TransferArgs')), go(args.type), name);
+  });
+
+  it('gives an account the fields of the struct', () => {
+    const account = (data) => ({ definedTypes: [args], accounts: [{ kind: 'accountNode', identifier: 'escrow', size: 10, data }] });
+    assert.match(file(render(account(link('transfer_args'))), 'Escrow.kt'), /class Escrow\(\n    val rawAmount: ULong,\n    val memo: EscrowMemo,/);
+    same(account(link('transfer_args')), account(args.type), 'Escrow.kt');
+  });
+
+  it('follows a type that is itself a link, and an account named like its type', () => {
+    const files = render({
+      definedTypes: [defined('alias', link('mint')), defined('mint', struct(field('supply', int('u64'))))],
+      accounts: [{ kind: 'accountNode', identifier: 'mint', data: link('alias') }],
+    });
+    assert.match(file(files, 'accounts/Mint.kt'.replaceAll('/', sep)), /val supply: ULong,/);
+    assert.match(file(files, 'types/Mint.kt'.replaceAll('/', sep)), /val supply: ULong,/);
+  });
+
+  it('uses the values that this instruction provides', () => {
+    const shared = defined('args', struct(field('x', u8, { defaultValue: { kind: 'injectedValueNode', key: 'k' } })));
+    const go = (value) => instruction(`go${value}`, { data: link('args'), provides: [{ kind: 'providedNode', identifier: 'k', node: integer(value) }] });
+    const files = render({ definedTypes: [shared], instructions: [go('4'), go('5')] });
+    assert.match(file(files, 'Go4.kt'), /x: UByte = 4u,/);
+    assert.match(file(files, 'Go5.kt'), /x: UByte = 5u,/);
+  });
+
+  it('refuses what is not a plain struct', () => {
+    const both = (data, message, definedTypes = []) => {
+      refused({ definedTypes, instructions: [instruction('go', { data })] }, new RegExp(`instruction data ${message} \\(go\\)`));
+      refused({ definedTypes, accounts: [{ kind: 'accountNode', identifier: 'go', data }] }, new RegExp(`account data ${message} \\(go\\)`));
+    };
+    const shared = defined('args', struct(field('x', u8)));
+    both(u8, 'integerTypeNode');
+    both({ kind: 'floatTypeNode', format: 'f32' }, 'floatTypeNode');
+    both({ ...shared.type, transforms: [sizePrefix(u8)] }, 'sizePrefixTransformNode');
+    both({ ...link('args'), transforms: [sizePrefix(u8)] }, 'sizePrefixTransformNode', [shared]);
+    both({ ...link('args'), program: { kind: 'programLinkNode', identifier: 'other' } }, 'definedTypeLinkNode', [shared]);
+    both(link('missing'), 'definedTypeLinkNode');
+    both(link('loop'), 'definedTypeLinkNode', [defined('loop', link('loop'))]);
+    both(link('amount'), 'integerTypeNode', [defined('amount', int('u64'))]);
+    both(link('side'), 'enumTypeNode', [defined('side', { kind: 'enumTypeNode', size: u8, variants: [] })]);
+  });
+});
+
 describe('Codama 2: defaults', () => {
   const provide = (identifier, node) => ({ kind: 'providedNode', identifier, node });
   const withData = (type, rest, provides = []) => ({ instructions: [instruction('go', { data: struct(field('x', type, rest)), provides })] });
@@ -174,9 +243,31 @@ describe('Codama 2: defaults', () => {
   });
 
   it('requires an account computed from nested data', () => {
-    const code = file(render(vault('config.id')), 'Open.kt');
-    assert.match(code, /    vault: SolanaPublicKey,/);
-    assert.doesNotMatch(code, /Async/);
+    for (const path of ['config.id', 'config.fees[0]', '[0].id', 'mint.data.decimals']) {
+      const code = file(render(vault(path)), 'Open.kt');
+      assert.match(code, /    vault: SolanaPublicKey,/);
+      assert.doesNotMatch(code, /Async/);
+    }
+  });
+
+  it('requires what custom code computes', () => {
+    const plugins = [{ kind: 'pluginNode', namespace: 'codama.resolver', payload: { name: 'resolveIt', dependsOn: ['data.amount'] } }];
+    const code = file(render({ instructions: [instruction('go', {
+      accounts: [account('vault', { plugins })],
+      data: struct(field('amount', int('u64')), field('bump', u8, { plugins, defaultValueStrategy: 'omitted' })),
+    })] }), 'Go.kt');
+    assert.match(code, /fun goInstruction\(\n    vault: SolanaPublicKey,\n    amount: ULong,\n    bump: UByte,\n/);
+  });
+});
+
+describe('Codama 2: left out', () => {
+  it('changes nothing for returned data and plugins it does not know', () => {
+    const go = (rest) => [...render({ instructions: [instruction('go', { data: struct(field('x', u8)), ...rest })] })];
+    const plugins = [
+      { kind: 'pluginNode', namespace: 'some.explorer', payload: { color: 'red' } },
+      { kind: 'pluginNode', namespace: 'codama.extraArgument', payload: { identifier: 'extra', type: u8 } },
+    ];
+    assert.deepEqual(go({ returnData: { kind: 'futureTypeNode' }, plugins }), go({}));
   });
 });
 
@@ -212,17 +303,40 @@ describe('Codama 2: refused instead of guessed', () => {
     typeRefused({ kind: 'booleanTypeNode', size: { kind: 'floatTypeNode', format: 'f32' } }, /boolean that is not a plain integer/);
   });
 
-  it('instruction and account data that is not a struct', () => {
-    refused({ definedTypes: [defined('d', struct())], instructions: [instruction('go', { data: link('d') })] }, /instruction data definedTypeLinkNode \(go\)/);
-    refused({ instructions: [instruction('go', { data: { ...struct(field('x', u8)), transforms: [sizePrefix(u8)] } })] }, /instruction data sizePrefixTypeNode/);
-    refused({ accounts: [{ kind: 'accountNode', identifier: 'a', data: u8 }] }, /account data numberTypeNode/);
+  it('transforms it cannot apply in that order or in that place', () => {
+    const text = { kind: 'stringTypeNode', encoding: 'utf8' };
+    typeRefused({ ...text, transforms: [sizePrefix(int('u32')), fixedSize(36)] }, /fixed size of sizePrefixTransformNode/);
+    typeRefused({ ...text, transforms: [fixedSize(36)] }, /fixed size of stringTypeNode/);
+    typeRefused({ ...u8, transforms: [fixedSize(4)] }, /fixed size of integerTypeNode/);
+    refused({ definedTypes: [defined('point', struct()), defined('box', struct(field('at', { ...link('point'), transforms: [fixedSize(8)] })))] }, /fixed size of definedTypeLinkNode/);
+    // The class of the shared type would not have the bytes of the type.
+    const sized = (type) => ({ definedTypes: [defined('my_box', { ...type, transforms: [sizePrefix(u8)] })] });
+    refused(sized(struct(field('x', u8))), /transforms on the shared type my_box \(structTypeNode\): put them on the links/);
+    refused(sized({ kind: 'tupleTypeNode', items: [u8] }), /transforms on the shared type my_box \(tupleTypeNode\)/);
+    refused(sized({ kind: 'enumTypeNode', size: u8, variants: [] }), /transforms on the shared type my_box \(enumTypeNode\)/);
+  });
+
+  it('names that are the same once in Kotlin', () => {
+    refused({ definedTypes: [defined('getURL', u8), defined('get_url', struct())] }, /two definedTypeNode named getUrl \(getURL, get_url\)/);
+    refused({ instructions: [instruction('go', { data: struct(field('a_b', u8), field('aB', u8)) })] }, /two structFieldTypeNode named aB \(a_b, aB\)/);
+    refused({ errors: [{ kind: 'errorNode', identifier: 'bad', code: 1, message: '' }, { kind: 'errorNode', identifier: 'Bad', code: 2, message: '' }] }, /two errorNode named bad/);
+    // Links are not names: the same one may come twice.
+    const pair = file(render({ definedTypes: [defined('point', struct()), defined('line', { kind: 'tupleTypeNode', items: [link('point'), link('point')] })] }), 'Line.kt');
+    assert.match(pair, /val field0: Point,\n    val field1: Point,/);
+  });
+
+  it('with the words of Codama 2', () => {
+    const one = { kind: 'floatValueNode', value: '1' };
+    typeRefused({ kind: 'arrayTypeNode', item: { ...u8, transforms: [fixedSize(1)] }, count: { kind: 'remainderCountNode' } }, /^(?![^]*(numberTypeNode|fixedSizeTypeNode))/);
+    refused({ definedTypes: [defined('thing', struct(field('x', { kind: 'booleanTypeNode', size: u8 }, constant(one))))] }, /constant floatValueNode \(Thing\.x\)/);
+    refused({ pdas: [{ kind: 'pdaNode', identifier: 'p', seeds: [{ kind: 'constantPdaSeedNode', type: publicKey, value: integer('1') }] }] }, /constant PDA seed publicKeyTypeNode = integerValueNode/);
   });
 
   it('anything that would end up in the code without being a number, a name or an address', () => {
     const go = (value, type = int('u64')) => ({ instructions: [instruction('go', { data: struct(field('x', type, { defaultValue: value })) })] });
     for (const value of ['1uL) ; evil(', '007', '-0', '1e3', '', 5]) refused(go(integer(value)), /number .* \(integerValueNode\)/);
     const f64 = { kind: 'floatTypeNode', format: 'f64' };
-    for (const value of ['NaN', 'Infinity', '1e3', '.5']) refused(go({ kind: 'floatValueNode', value }, f64), /number .* \(floatValueNode\)/);
+    for (const value of ['NaN', 'Infinity', '-Infinity', '1e3', '.5']) refused(go({ kind: 'floatValueNode', value }, f64), /number .* \(floatValueNode\)/);
     refused({ accounts: [{ kind: 'accountNode', identifier: 'a', size: '1; evil()', data: struct() }] }, /is not a size/);
     refused({ definedTypes: [defined('a-b', struct())] }, /identifier "a-b"/);
     refused({ definedTypes: [defined('../up', struct())] }, /identifier "\.\.\/up"/);

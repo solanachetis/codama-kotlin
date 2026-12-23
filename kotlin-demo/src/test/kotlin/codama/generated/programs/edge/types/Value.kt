@@ -13,8 +13,8 @@ sealed class Value {
 
     internal fun write(w: DataWriter) {
         when (this) {
-            is String -> { w.u16(0u, bigEndian = true); val v0 = field0.encodeToByteArray(); w.u8(w.fits(v0.size, 255).toUByte()); w.bytes(v0) }
-            is List -> { w.u16(1u, bigEndian = true); w.u8(w.fits(field0.size, 255).toUByte()); for (v1 in field0) { w.bytes(v1.bytes) } }
+            is String -> { w.u16(0u, bigEndian = true); val v1 = field0.encodeToByteArray(); w.u8(w.fits(v1.size, 255).toUByte()); w.bytes(v1) }
+            is List -> { w.u16(1u, bigEndian = true); w.u8(w.fits(field0.size, 255).toUByte()); for (v2 in field0) { w.bytes(v2.bytes) } }
             is Nothing -> w.u16(2u, bigEndian = true)
         }
     }

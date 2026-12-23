@@ -1,4 +1,5 @@
 import type { RenderContext } from './context.js';
+import { idlKind } from './fromV2.js';
 import { ident, kdoc, ktString, pascal, screaming } from './naming.js';
 
 export interface NumSpec {
@@ -82,7 +83,7 @@ export function fixedSize(ctx: RenderContext, type: any): number {
       return fixedSize(ctx, t);
     }
     default:
-      ctx.unsupported.push(`fixed size of ${type.kind}`);
+      ctx.unsupported.push(`fixed size of ${idlKind(type)}`);
       return 0;
   }
 }
@@ -126,7 +127,7 @@ export function ktType(ctx: RenderContext, type: any, hint: string): string {
       return ctx.typeName(name);
     }
     default:
-      ctx.unsupported.push(`type ${type.kind}`);
+      ctx.unsupported.push(`type ${idlKind(type)}`);
       return 'Any';
   }
 }
@@ -162,7 +163,7 @@ export function writeStmts(ctx: RenderContext, type: any, expr: string, hint: st
     }
     case 'fixedSizeTypeNode': {
       if (type.type.kind !== 'bytesTypeNode') {
-        ctx.unsupported.push(`fixed size of ${type.type.kind}`);
+        ctx.unsupported.push(`fixed size of ${idlKind(type.type)}`);
         return [];
       }
       const v = ctx.freshVar();
@@ -204,7 +205,7 @@ export function writeStmts(ctx: RenderContext, type: any, expr: string, hint: st
       ktType(ctx, type, hint);
       return [`${expr}.write(w)`];
     default:
-      ctx.unsupported.push(`write ${type.kind}`);
+      ctx.unsupported.push(`write ${idlKind(type)}`);
       return [`TODO("${type.kind}")`];
   }
 }
@@ -232,7 +233,7 @@ export function readExpr(ctx: RenderContext, type: any, hint: string): string {
       return `DataReader(${bytes}).let { r -> ${readExpr(ctx, type.type, hint)} }`;
     }
     case 'fixedSizeTypeNode':
-      if (type.type.kind !== 'bytesTypeNode') ctx.unsupported.push(`fixed size of ${type.type.kind}`);
+      if (type.type.kind !== 'bytesTypeNode') ctx.unsupported.push(`fixed size of ${idlKind(type.type)}`);
       return `r.bytes(${type.size})`;
     case 'optionTypeNode': {
       const p = type.prefix;
@@ -256,7 +257,7 @@ export function readExpr(ctx: RenderContext, type: any, hint: string): string {
     case 'structTypeNode':
       return `${ktType(ctx, type, hint)}.read(r)`;
     default:
-      ctx.unsupported.push(`read ${type.kind}`);
+      ctx.unsupported.push(`read ${idlKind(type)}`);
       return `TODO("${type.kind}")`;
   }
 }
@@ -330,7 +331,7 @@ export function structClass(
 ): string {
   const constant = (f: any): string => {
     const value = valueLiteral(ctx, f.defaultValue, f.type);
-    if (value === null) ctx.unsupported.push(`constant ${f.defaultValue.kind} (${name}.${f.name})`);
+    if (value === null) ctx.unsupported.push(`constant ${idlKind(f.defaultValue)} (${name}.${f.name})`);
     return value ?? 'null';
   };
   const fields = struct.fields.map((f: any) => ({

@@ -4,7 +4,7 @@ import { RenderContext, type RenderKotlinOptions } from './context.js';
 import { renderDataIo } from './dataIo.js';
 import { renderInstructions } from './instructions.js';
 import { fileHeader, kdoc, ktString, pascal, screaming } from './naming.js';
-import { fromV2 } from './fromV2.js';
+import { fromV2, idlKind } from './fromV2.js';
 import { normalizeRoot } from './normalize.js';
 import { writeGenerated } from './output.js';
 import { checkNames, checkPackage } from './validate.js';
@@ -119,7 +119,7 @@ ${kdoc(ctx.program.docs)}object ${ctx.programObject} {
     ctx.checkClassName('account', a.name);
     const name = pascal(a.name);
     if (a.data?.kind !== 'structTypeNode') {
-      ctx.unsupported.push(`account data ${a.data?.kind} (${a.name})`);
+      ctx.unsupported.push(`account data ${idlKind(a.data)} (${a.name})`);
       continue;
     }
     const extra = a.size != null ? `        const val SIZE: Int = ${a.size}\n\n` : '';

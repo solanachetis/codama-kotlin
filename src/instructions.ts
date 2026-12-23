@@ -1,4 +1,5 @@
 import type { RenderContext } from './context.js';
+import { idlKind } from './fromV2.js';
 import { camel, fileHeader, ident, kdoc, pascal, screaming } from './naming.js';
 import { ktType, readExpr, valueLiteral, writeStmts } from './types.js';
 
@@ -172,7 +173,7 @@ export function renderInstructions(
       const hint = pascal(ix.name) + pascal(arg.name);
       if (arg.defaultValueStrategy === 'omitted' && arg.defaultValue) {
         const constant = valueLiteral(ctx, arg.defaultValue, arg.type);
-        if (constant === null) ctx.unsupported.push(`constant ${arg.defaultValue.kind} (${ix.name}.${arg.name})`);
+        if (constant === null) ctx.unsupported.push(`constant ${idlKind(arg.defaultValue)} (${ix.name}.${arg.name})`);
         const stmts = writeStmts(ctx, arg.type, constant ?? 'null', hint);
         dataStmts.push(...stmts);
         if (argReads.length) discOk = false;

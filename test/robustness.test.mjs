@@ -68,9 +68,10 @@ describe('real-world IDLs', () => {
   it('replaces type aliases by the type they stand for', () => {
     const files = render({ definedTypes: [
       defined('keys', { kind: 'arrayTypeNode', item: { kind: 'tupleTypeNode', items: [u8] }, count: { kind: 'prefixedCountNode', prefix: { ...u8, format: 'shortU16' } } }),
-      defined('holder', struct(field('keys', link('keys')))),
+      defined('maybe', { kind: 'optionTypeNode', item: struct(field('x', u8)), prefix: u8 }),
+      defined('holder', struct(field('keys', link('keys')), field('maybe', link('maybe')))),
     ] });
-    assert.match(file(files, 'Holder.kt'), /val keys: List<KeysItem>,/);
+    assert.match(file(files, 'Holder.kt'), /val keys: List<KeysItem>,\n    val maybe: MaybeItem\?,/);
     assert.match(file(files, 'Holder.kt'), /w\.shortU16\(w\.fits\(keys\.size, 65535\)\.toUShort\(\)\)/);
     assert.ok(![...files.keys()].some((p) => p.endsWith('Keys.kt')));
   });
@@ -110,11 +111,11 @@ describe('never wrong bytes in silence', () => {
     assert.match(code(sized({ kind: 'publicKeyTypeNode' }, u8), { kind: 'programIdValueNode' }), /w\.bytes\(programId\.bytes\)[^\n]* w\.u8\(/);
     assert.match(code(fixed(bytes, 4), four), /        hex\("deadbeef"\),/);
     // Shorter or longer than its type: it would have to be padded or cut.
-    for (const size of [3, 5]) assert.throws(() => pda(fixed(bytes, size), four), /constant PDA seed fixedSizeTypeNode = bytesValueNode/);
-    assert.throws(() => pda(sized(fixed(bytes, 5), u8), four), /constant PDA seed sizePrefixTypeNode = bytesValueNode/);
-    assert.throws(() => pda(fixed(string, 32), word), /constant PDA seed fixedSizeTypeNode = stringValueNode/);
+    for (const size of [3, 5]) assert.throws(() => pda(fixed(bytes, size), four), /constant PDA seed fixedSizeTransformNode = bytesValueNode/);
+    assert.throws(() => pda(sized(fixed(bytes, 5), u8), four), /constant PDA seed sizePrefixTransformNode = bytesValueNode/);
+    assert.throws(() => pda(fixed(string, 32), word), /constant PDA seed fixedSizeTransformNode = stringValueNode/);
     assert.throws(() => pda(transformed(bytes, { kind: 'sentinelTransformNode', sentinel: four }), four), /sentinelTransformNode \(bytesTypeNode\)/);
-    assert.throws(() => pda(u8, four), /constant PDA seed numberTypeNode = bytesValueNode/);
+    assert.throws(() => pda(u8, four), /constant PDA seed integerTypeNode = bytesValueNode/);
   });
 
   it('uses custom discriminators of enums with data, refuses them on plain enums', () => {
@@ -230,7 +231,8 @@ describe('refused instead of guessed', () => {
     refused({ definedTypes: [defined('../../../../Escape', struct())] }, 'Escape');
     refused({ publicKey: '' }, 'address ""');
     refused({ definedTypes: [defined('string', struct())] }, 'named string');
-    refused({ definedTypes: [defined('foo', struct()), defined('Foo', struct())] }, 'two generated files');
+    // Two names, but one file on Windows and Mac.
+    refused({ definedTypes: [defined('foobar', struct()), defined('fooBar', struct())] }, 'two generated files');
     assert.throws(() => createFromRoot(root({})).accept(getRenderMapVisitor({ packageName: '../up' })), /not a Kotlin package name/);
   });
 });

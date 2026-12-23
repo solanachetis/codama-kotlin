@@ -33,6 +33,14 @@ sealed class EdgeInstruction {
     ) : EdgeInstruction() {
         override fun toInstruction(programId: SolanaPublicKey): TransactionInstruction = listInstruction(owner = owner, maybe = maybe, vault = vault, receiver = receiver, numbered = numbered, fixed = fixed, elsewhere = elsewhere, unknown = unknown, w_ = w_, r_ = r_, v0_ = v0_, config = config, input = input, scale = scale, programId = programId)
     }
+
+    data class Transfer(
+        val owner: SolanaPublicKey,
+        val rawAmount: ULong,
+        val config: Config,
+    ) : EdgeInstruction() {
+        override fun toInstruction(programId: SolanaPublicKey): TransactionInstruction = transferInstruction(owner = owner, rawAmount = rawAmount, config = config, programId = programId)
+    }
 }
 
 /**
@@ -52,6 +60,7 @@ fun parseEdgeInstruction(
 
 private val PARSERS: List<(ByteArray, List<AccountMeta>, SolanaPublicKey) -> EdgeInstruction?> = listOf(
     ::parseList,
+    ::parseTransfer,
 )
 
 private fun ByteArray.startsWithBytes(prefix: ByteArray) = size >= prefix.size && copyOfRange(0, prefix.size).contentEquals(prefix)
@@ -78,5 +87,19 @@ private fun parseList(ixData: ByteArray, metas: List<AccountMeta>, ixProgramId: 
         val unknown = metas[7].publicKey
         if (r.hasRemaining()) return null
         EdgeInstruction.List(owner = owner, maybe = maybe, vault = vault, receiver = receiver, numbered = numbered, fixed = fixed, elsewhere = elsewhere, unknown = unknown, w_ = w_, r_ = r_, v0_ = v0_, config = config, input = input, scale = scale)
+    }.getOrNull()
+}
+
+private val TRANSFER_DISCRIMINATOR = DataWriter().also { w -> w.u8(2u) }.toByteArray()
+
+private fun parseTransfer(ixData: ByteArray, metas: List<AccountMeta>, ixProgramId: SolanaPublicKey): EdgeInstruction.Transfer? {
+    if (!ixData.startsWithBytes(TRANSFER_DISCRIMINATOR) || metas.size < 1) return null
+    return runCatching {
+        val r = DataReader(ixData, TRANSFER_DISCRIMINATOR.size)
+        val rawAmount = r.u64(bigEndian = false)
+        val config = DataReader(r.bytes(r.u32(bigEndian = false).toInt())).let { r -> Config.read(r) }
+        val owner = metas[0].publicKey
+        if (r.hasRemaining()) return null
+        EdgeInstruction.Transfer(owner = owner, rawAmount = rawAmount, config = config)
     }.getOrNull()
 }

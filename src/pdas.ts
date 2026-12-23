@@ -1,4 +1,5 @@
 import type { RenderContext } from './context.js';
+import { idlKind } from './fromV2.js';
 import { fileHeader, ident, kdoc, ktString, pascal } from './naming.js';
 import { bytesHex, ktType, valueLiteral, writeStmts } from './types.js';
 
@@ -46,7 +47,7 @@ function constantSeedBytes(ctx: RenderContext, { type, value }: any): string | n
 function seedBytes(ctx: RenderContext, seed: any, params: SeedParam[]): string {
   if (seed.kind === 'constantPdaSeedNode') {
     const bytes = constantSeedBytes(ctx, seed);
-    if (bytes === null) ctx.unsupported.push(`constant PDA seed ${seed.type.kind} = ${seed.value.kind}`);
+    if (bytes === null) ctx.unsupported.push(`constant PDA seed ${idlKind(seed.type)} = ${idlKind(seed.value)}`);
     return bytes ?? 'TODO()';
   }
   if (seed.kind !== 'variablePdaSeedNode') {

@@ -34,7 +34,7 @@ bytes and the accounts (address, signer, writable). Where a parser exists, the i
 | **PDA Seeds** (all seed kinds) | Constant & variable seeds (string, bytes, pubkey, numbers, programId) verified against `@solana/kit` |
 | **128-bit integers** (`u128` / `i128`) | Little-endian & big-endian round-trip, boundary values (`0`, `2^128-1`, `-2^127`, `2^127-1`), and out-of-range checks |
 
-A made-up program (`scripts/edge-cases.mjs`) also covers clashing names, small length prefixes and computed addresses.
+A made-up program (`scripts/edge-cases.mjs`) also covers clashing names, small length prefixes, computed addresses and data that is a shared type.
 
 CI regenerates every client from its IDL on every push and asserts `git diff --exit-code` before running the TypeScript, Kotlin/JVM, and Android build suites.
 
@@ -145,12 +145,13 @@ cd kotlin-demo
 ## Current Limits (Honest List)
 
 - **Token-2022 is not supported yet:** its extensions, `zeroableOptionTypeNode`, `remainderOptionTypeNode`, `mapTypeNode` and `setTypeNode` are missing.
-- **Not generated:** events, constants and sub-instructions of the IDL are left out. Everything else either works or stops the generation with an error.
-- **Refused for now:** text or structs with a fixed size, an option directly inside an option, and lists of extra accounts where only some of them sign.
+- **Not generated:** events, constants, sub-instructions, the data an instruction returns (`returnData`) and plugins other than `codama.resolver` are left out. Everything else either works or stops the generation with an error.
+- **Refused for now:** text or structs with a fixed size, `transforms` on a shared struct or enum itself (put them on the links to it), instruction or account data that is not a struct, lists that end with a marker (`sentinelCountNode`), an option directly inside an option, and lists of extra accounts where only some of them sign.
+- **Names follow the casing of Codama 2:** `transfer_tokens` becomes `transferTokens` and `getURL` becomes `getUrl`. Two names that become the same one are refused.
 - **Parsers read what the IDL describes:** extra accounts and different signer or writable flags are not reported, so a wallet guard must also look at the original instruction.
 - **Codama 2 IDLs only**, tested with the release candidate `2.0.0-rc.1`. Codama 1.x IDLs must be converted first (see Quickstart).
 - **`codama run` fails on Windows** in that release candidate, before it reaches the renderer: use the `codama-kotlin` command there.
-- **Defaults that only the app knows** (payer, identity, resolvers, bumps) are required parameters in Kotlin.
+- **Defaults that only the app knows** (payer, identity, resolvers, bumps) are required parameters in Kotlin. So are accounts computed from nested data, such as `config.fees[0]`.
 - **Additional programs:** only PDAs from `additionalPrograms` are generated (not their instructions).
 - **Gradle plugin:** not yet packaged as a Gradle plugin — run the Codama visitor / CLI and commit or wire a Gradle exec task.
 - **Fail-fast guarantee:** any unsupported node fails generation cleanly with a list of missing node kinds.

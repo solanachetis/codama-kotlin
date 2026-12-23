@@ -112,8 +112,16 @@ const isObject = (v: unknown): v is Record<string, any> => typeof v === 'object'
 const hasPlugin = (node: any, namespace: string): boolean =>
   (node.plugins ?? []).some((plugin: any) => plugin?.namespace === namespace);
 
+/** Types that become a Kotlin class. */
+const CLASSES = ['structTypeNode', 'tupleTypeNode', 'enumTypeNode'];
+
+/** The name a node has in the IDL, for the messages: the renderer works with some names that Codama 2 no longer has. */
+export const idlKind = (node: any): string => node?.idlKind ?? node?.kind;
+
 class Translator {
   readonly problems = new Set<string>();
+  /** The shared types of the program being read, by name, as the IDL writes them. */
+  private types: ReadonlyMap<string, any> = new Map();
   /** What the instruction being read provides to the `injectedValueNode`s of its data, or null outside its data. */
   private provided: ReadonlyMap<string, any> | null = null;
 
@@ -158,7 +166,21 @@ class Translator {
   }
 
   private list(nodes: any): any[] {
-    return this.array(nodes, 'value').map((node) => this.node(node));
+    const list = this.array(nodes, 'value');
+    this.checkDuplicates(list);
+    return list.map((node) => this.node(node));
+  }
+
+  /** Codama 2 forbids `getURL` next to `get_url`: both are `getUrl` in Kotlin, and one would replace the other. */
+  private checkDuplicates(nodes: readonly any[]): void {
+    const seen = new Map<string, string>();
+    for (const node of nodes) {
+      // A link is not a declaration: a tuple may hold the same type twice.
+      if (typeof node?.identifier !== 'string' || node.kind === 'definedTypeLinkNode') continue;
+      const name = camelCase(node.identifier);
+      if (seen.has(name)) this.refuse(`two ${node.kind} named ${name} (${seen.get(name)}, ${node.identifier})`);
+      seen.set(name, node.identifier);
+    }
   }
 
   /** The integer in front of a value. It has no `transforms` of its own in the generated code. */
@@ -190,10 +212,10 @@ class Translator {
       if (transform?.kind === 'fixedSizeTransformNode') {
         this.check(transform);
         this.whole(transform.size, 'fixed size');
-        type = { kind: 'fixedSizeTypeNode', size: transform.size, type };
+        type = { kind: 'fixedSizeTypeNode', idlKind: transform.kind, size: transform.size, type };
       } else if (transform?.kind === 'sizePrefixTransformNode') {
         this.check(transform);
-        type = { kind: 'sizePrefixTypeNode', type, prefix: this.integer(transform.prefix, 'size prefix') };
+        type = { kind: 'sizePrefixTypeNode', idlKind: transform.kind, type, prefix: this.integer(transform.prefix, 'size prefix') };
       } else {
         this.refuse(`${transform?.kind} (${node.kind})`);
       }
@@ -216,6 +238,11 @@ class Translator {
           additionalPrograms: this.list(node.additionalPrograms),
         };
       case 'programNode':
+        this.types = new Map(
+          this.array(node.definedTypes, 'definedTypes')
+            .filter((type) => typeof type?.identifier === 'string')
+            .map((type) => [camelCase(type.identifier), type.type]),
+        );
         return {
           ...named(),
           publicKey: this.text(node.publicKey, 'program address'),
@@ -227,8 +254,13 @@ class Translator {
           errors: this.list(node.errors),
         };
       case 'accountNode':
-        return { ...named(), ...(node.size === undefined ? {} : { size: node.size }), data: this.node(node.data) };
+        return { ...named(), ...(node.size === undefined ? {} : { size: node.size }), data: this.data(node.data) };
       case 'definedTypeNode':
+        // Its class would be the struct or the enum alone, so its bytes would not be those of the type.
+        if (CLASSES.includes(node.type?.kind) && node.type.transforms?.length) {
+          this.refuse(`transforms on the shared type ${node.identifier} (${node.type.kind}): put them on the links to it, the bytes are the same`);
+        }
+        return { ...named(), type: this.node(node.type) };
       case 'variablePdaSeedNode':
         return { ...named(), type: this.node(node.type) };
       case 'errorNode':
@@ -263,7 +295,7 @@ class Translator {
 
       case 'integerTypeNode':
       case 'floatTypeNode':
-        return { kind: 'numberTypeNode', format: node.format, endian: node.endian ?? 'le' };
+        return { kind: 'numberTypeNode', idlKind: kind, format: node.format, endian: node.endian ?? 'le' };
       // These only say how to read a number: the bytes are the number's.
       case 'fixedPointTypeNode':
       case 'dateTimeTypeNode':
@@ -307,7 +339,7 @@ class Translator {
       case 'floatValueNode': {
         const format = kind === 'integerValueNode' ? INTEGER : DECIMAL;
         if (typeof node.value !== 'string' || !format.test(node.value)) this.refuse(`number ${JSON.stringify(node.value)} (${kind})`);
-        return { kind: 'numberValueNode', number: node.value };
+        return { kind: 'numberValueNode', idlKind: kind, number: node.value };
       }
       case 'booleanValueNode':
         return { kind, boolean: node.boolean };
@@ -323,7 +355,9 @@ class Translator {
         return this.injected(node);
       case 'dataValueNode':
         // A path into nested data (`config.fees[0]`) has no Kotlin yet: an account computed from it is then required.
-        return typeof node.path === 'string' && IDENTIFIER.test(node.path) ? { kind: 'argumentValueNode', name: camelCase(node.path) } : { kind };
+        return typeof node.path === 'string' && IDENTIFIER.test(node.path)
+          ? { kind: 'argumentValueNode', idlKind: kind, name: camelCase(node.path) }
+          : { kind };
       case 'pdaValueNode':
         return { kind, pda: this.node(node.pda), seeds: this.list(node.seeds), ...optional('programId') };
       case 'pdaSeedValueNode':
@@ -342,12 +376,22 @@ class Translator {
     return { docs: text ? text.split('\n') : [] };
   }
 
+  /**
+   * The data of an instruction or of an account. A link to a shared type is replaced by that type: Kotlin needs its
+   * fields. Only a plain link is followed, `transforms` on it change the bytes.
+   */
+  private data(node: any, open: readonly string[] = []): any {
+    const data = this.node(node);
+    if (data.kind !== 'definedTypeLinkNode' || data.program || open.includes(data.name) || !this.types.has(data.name)) return data;
+    return this.data(this.types.get(data.name), [...open, data.name]);
+  }
+
   private instruction(node: any, named: any): any {
     const provides = new Map<string, any>(this.array(node.provides, 'provides').map((p) => [p?.identifier, p?.node]));
     this.provided = provides;
-    const data = node.data === undefined ? { kind: 'structTypeNode', fields: [] } : this.node(node.data);
+    const data = node.data === undefined ? { kind: 'structTypeNode', fields: [] } : this.data(node.data);
     this.provided = null;
-    if (data.kind !== 'structTypeNode') this.refuse(`instruction data ${data.kind} (${named.name})`);
+    if (data.kind !== 'structTypeNode') this.refuse(`instruction data ${idlKind(data)} (${named.name})`);
     return {
       ...named,
       optionalAccountStrategy: node.optionalAccountStrategy ?? 'programId',

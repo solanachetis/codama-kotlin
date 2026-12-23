@@ -54,8 +54,7 @@ function simplify(node: any): any {
 /** Names the struct found inside an alias after the alias, so every use of the alias shares one class. */
 function nameInlineStruct(type: any, name: string): void {
   if (type.kind === 'structTypeNode') type.nameHint = name;
-  else if (type.kind === 'arrayTypeNode') nameInlineStruct(type.item, `${name}Item`);
-  else if (type.kind === 'optionTypeNode') nameInlineStruct(type.item, name);
+  else if (type.kind === 'arrayTypeNode' || type.kind === 'optionTypeNode') nameInlineStruct(type.item, `${name}Item`);
   else if (type.kind === 'sizePrefixTypeNode' || type.kind === 'fixedSizeTypeNode') nameInlineStruct(type.type, name);
 }
 

@@ -45,6 +45,7 @@ const root = {
       defined('color', struct(field('r', u8), field('w', u8), field('v0', u8))),
       defined('mode', { kind: 'enumTypeNode', size: u8, variants: [variant('slow'), variant('fast')] }),
       defined('edgeInstruction', struct(field('x', u8))),
+      defined('transfer_args', struct(tag(2), field('raw_amount', num('u64')), field('config', { ...link('config'), transforms: [{ kind: 'sizePrefixTransformNode', prefix: num('u32') }] }))),
       defined('value', { kind: 'enumTypeNode', size: num('u16', 'be'), variants: [
         variant('string', tuple(text(u8))),
         variant('list', tuple(list(publicKey, u8))),
@@ -58,6 +59,7 @@ const root = {
         field('config', link('config')),
         field('rate', num('f64'), {}),
       ) },
+      { kind: 'accountNode', identifier: 'receipt', data: link('transfer_args') },
     ],
     pdas: [
       { kind: 'pdaNode', identifier: 'vault', seeds: [word('vault'), seed('owner', publicKey)] },
@@ -78,6 +80,7 @@ const root = {
         ],
         data: struct(tag(1), field('w', u8), field('r', u8), field('v0', text(u8)), field('config', link('config')), field('input', link('edgeInstruction')), field('scale', num('f64'), { defaultValue: { kind: 'floatValueNode', value: '1' } })),
       },
+      { kind: 'instructionNode', identifier: 'transfer', accounts: [account('owner', { isSigner: true })], data: link('transfer_args') },
     ],
   },
   additionalPrograms: [{ kind: 'programNode', identifier: 'other', publicKey: OTHER, version: '0.0.0', pdas: [{ kind: 'pdaNode', identifier: 'vault', seeds: [word('vault'), seed('owner', publicKey)] }] }],
@@ -103,11 +106,14 @@ const data = joined([1], [5], [6], shortText.encode('hé'), getU16Encoder().enco
 const call = (rest) => `runBlocking { listInstructionAsync(owner = ${key(OWNER)}, receiver = ${key(RECEIVER)}, unknown = ${key(address(55))}, w_ = 5u, r_ = 6u, v0_ = "hé", config = Config(300u), input = ${pkg}.types.EdgeInstruction(9u)${rest}) }`;
 const quoted = (list) => `listOf(${list.map((s) => `"${s}"`).join(', ')})`;
 const parse = '{ parseEdgeInstruction(it, it.programId)?.toInstruction(it.programId) }';
+const sharedData = joined([2], getU64Encoder().encode(7), getU32Encoder().encode(2), getU16Encoder().encode(300));
 const keys = getArrayEncoder(getAddressEncoder(), { size: getU8Encoder() });
 
 const lines = [
   `instruction("computed addresses", "${data}", ${quoted(await metas(PROGRAM))}, ${call('')}) ${parse}`,
   `instruction("computed addresses, other program", "${data}", ${quoted(await metas(CUSTOM))}, ${call(`, programId = ${key(CUSTOM)}`)}) ${parse}`,
+  `instruction("data that is a shared type", "${sharedData}", listOf("${OWNER} signer"), transferInstruction(owner = ${key(OWNER)}, rawAmount = 7uL, config = Config(300u))) ${parse}`,
+  `account("account that is a shared type", "${sharedData}", Receipt(7uL, codama.generated.programs.edge.types.Config(300u)).encode()) { Receipt.decode(it).encode() }`,
   `account("account whose field type has the name of an account", "${joined([1], getStructEncoder([['fee', getU16Encoder()]]).encode({ fee: 5 }), f64(2.5))}", Pool(codama.generated.programs.edge.types.Config(5u), 2.5).encode()) { Pool.decode(it).encode() }`,
   `account("the account with that name", "${hex(getU64Encoder().encode(5))}", codama.generated.programs.edge.accounts.Config(5uL).encode()) { codama.generated.programs.edge.accounts.Config.decode(it).encode() }`,
   `account("fields named like local variables", "010203", Color(1u, 2u, 3u).encode()) { Color.decode(it).encode() }`,
@@ -123,6 +129,7 @@ writeFileSync(`${outDir}/codama/generated/programs/EdgeCasesTest.kt`, `// Genera
 package codama.generated.programs
 
 import ${pkg}.accounts.Pool
+import ${pkg}.accounts.Receipt
 import ${pkg}.instructions.*
 import ${pkg}.pdas.findOtherVaultPda
 import ${pkg}.types.*
@@ -137,4 +144,4 @@ ${lines.map((l) => `        ${l}`).join('\n')}
     }
 }
 `);
-console.log('edge cases: 1 instruction, 5 types, 2 accounts, 4 PDAs');
+console.log('edge cases: 2 instructions, 6 types, 3 accounts, 4 PDAs');
