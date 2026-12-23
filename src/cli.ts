@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { createFromRoot, type RootNode } from 'codama';
-import { renderVisitor } from './render.js';
+import type { RootNode } from 'codama';
+import { writeKotlinFiles } from './render.js';
 
 function usage(): never {
   console.error(
@@ -45,14 +45,7 @@ if (!idlPath || !outDir || !packageName) {
 
 try {
   const root = JSON.parse(readFileSync(idlPath, 'utf8')) as RootNode;
-  const codama = createFromRoot(root);
-  const result = codama.accept(
-    renderVisitor(outDir, {
-      packageName,
-      runtimePackage,
-      emitRuntime,
-    }),
-  );
+  const result = writeKotlinFiles(root, outDir, { packageName, runtimePackage, emitRuntime });
   const targetDir = join(outDir, ...packageName.split('.'));
   console.log(
     `Generated ${result.stats.files} Kotlin files for program "${result.programName}" (${result.stats.instructions} instructions, ${result.stats.accounts} accounts, ${result.stats.definedTypes} types, ${result.stats.errors} errors) into ${targetDir}`,

@@ -1,4 +1,4 @@
-import type { RootNode } from 'codama';
+import type { RendererRoot } from './normalize.js';
 
 /**
  * Every node of the Codama 2.0 spec that is read here, with the attributes that are used, then those that are left out
@@ -385,14 +385,14 @@ class Translator {
 }
 
 /**
- * Reads a Codama 2.x IDL and gives it back in the shape of Codama 1.x, the one the renderer knows. The input is not
+ * Reads a Codama 2.x IDL and gives it back in the shape of Codama 1.x, the one the renderer works with. The input is not
  * changed. Throws with the list of everything that is not known, so that nothing is lost in silence.
  */
-export function fromV2(root: unknown): RootNode {
+export function fromV2(root: unknown): RendererRoot {
   const translator = new Translator();
   const translated = translator.node(root);
   if (translator.problems.size) {
     throw new Error(`Unsupported Codama nodes:\n  ${[...translator.problems].join('\n  ')}`);
   }
-  return translated as RootNode;
+  return translated;
 }

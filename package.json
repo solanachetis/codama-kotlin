@@ -1,6 +1,6 @@
 {
   "name": "codama-kotlin",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Codama renderer that generates typed Kotlin clients for Solana programs, for Android apps using web3-solana.",
   "license": "MIT",
   "type": "module",
@@ -49,11 +49,11 @@
     "prepack": "npm run build"
   },
   "dependencies": {
-    "codama": "^1.11.0"
+    "codama": "^2.0.0-rc.1"
   },
   "devDependencies": {
-    "@codama/nodes-from-anchor": "^1.5.6",
-    "@codama/upgrade": "2.0.0-rc.1",
+    "@codama/nodes-from-anchor": "^2.0.0-rc.2",
+    "@codama/upgrade": "^2.0.0-rc.1",
     "@solana-program/address-lookup-table": "^0.16.0",
     "@solana-program/compute-budget": "^0.20.0",
     "@solana-program/loader-v3": "^0.8.0",
@@ -66,6 +66,6 @@
     "typescript": "^5.8.3"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22.12.0"
   }
 }

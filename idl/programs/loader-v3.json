@@ -1,192 +1,181 @@
 {
   "kind": "rootNode",
   "standard": "codama",
-  "version": "1.9.2",
+  "version": "2.0.0",
   "program": {
     "kind": "programNode",
-    "name": "solanaLoaderV3Program",
+    "identifier": "solanaLoaderV3Program",
     "publicKey": "CoreBPFLoaderUpgradeab1e1111111111111111111",
     "version": "0.0.0",
-    "origin": "shank",
     "instructions": [
       {
         "kind": "instructionNode",
-        "name": "initializeBuffer",
+        "identifier": "initializeBuffer",
         "optionalAccountStrategy": "omitted",
         "accounts": [
           {
             "kind": "instructionAccountNode",
-            "name": "sourceAccount",
+            "identifier": "sourceAccount",
             "isWritable": true,
             "isSigner": false,
             "isOptional": false,
-            "docs": [
-              "Source account to initialize."
-            ]
+            "docs": "Source account to initialize."
           },
           {
             "kind": "instructionAccountNode",
-            "name": "bufferAuthority",
+            "identifier": "bufferAuthority",
             "isWritable": false,
             "isSigner": false,
             "isOptional": false,
-            "docs": [
-              "Buffer authority."
-            ]
+            "docs": "Buffer authority."
           }
         ],
-        "arguments": [
-          {
-            "kind": "instructionArgumentNode",
-            "name": "discriminator",
-            "defaultValueStrategy": "omitted",
-            "type": {
-              "kind": "numberTypeNode",
-              "format": "u32",
-              "endian": "le"
-            },
-            "defaultValue": {
-              "kind": "numberValueNode",
-              "number": 0
-            }
-          }
-        ],
-        "discriminators": [
-          {
-            "kind": "fieldDiscriminatorNode",
-            "name": "discriminator",
-            "offset": 0
-          }
-        ]
-      },
-      {
-        "kind": "instructionNode",
-        "name": "write",
-        "optionalAccountStrategy": "omitted",
-        "accounts": [
-          {
-            "kind": "instructionAccountNode",
-            "name": "bufferAccount",
-            "isWritable": true,
-            "isSigner": false,
-            "isOptional": false,
-            "docs": [
-              "Buffer account."
-            ]
-          },
-          {
-            "kind": "instructionAccountNode",
-            "name": "bufferAuthority",
-            "isWritable": false,
-            "isSigner": true,
-            "isOptional": false,
-            "docs": [
-              "Buffer authority."
-            ]
-          }
-        ],
-        "arguments": [
-          {
-            "kind": "instructionArgumentNode",
-            "name": "discriminator",
-            "defaultValueStrategy": "omitted",
-            "type": {
-              "kind": "numberTypeNode",
-              "format": "u32",
-              "endian": "le"
-            },
-            "defaultValue": {
-              "kind": "numberValueNode",
-              "number": 1
-            }
-          },
-          {
-            "kind": "instructionArgumentNode",
-            "name": "offset",
-            "type": {
-              "kind": "numberTypeNode",
-              "format": "u32",
-              "endian": "le"
-            }
-          },
-          {
-            "kind": "instructionArgumentNode",
-            "name": "bytes",
-            "type": {
-              "kind": "sizePrefixTypeNode",
+        "data": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "identifier": "discriminator",
+              "defaultValueStrategy": "omitted",
               "type": {
-                "kind": "bytesTypeNode"
-              },
-              "prefix": {
-                "kind": "numberTypeNode",
-                "format": "u64",
+                "kind": "integerTypeNode",
+                "format": "u32",
                 "endian": "le"
+              },
+              "defaultValue": {
+                "kind": "integerValueNode",
+                "value": "0"
               }
             }
-          }
-        ],
+          ]
+        },
         "discriminators": [
           {
             "kind": "fieldDiscriminatorNode",
-            "name": "discriminator",
+            "path": "discriminator",
             "offset": 0
           }
         ]
       },
       {
         "kind": "instructionNode",
-        "name": "deployWithMaxDataLen",
+        "identifier": "write",
         "optionalAccountStrategy": "omitted",
         "accounts": [
           {
             "kind": "instructionAccountNode",
-            "name": "payerAccount",
+            "identifier": "bufferAccount",
+            "isWritable": true,
+            "isSigner": false,
+            "isOptional": false,
+            "docs": "Buffer account."
+          },
+          {
+            "kind": "instructionAccountNode",
+            "identifier": "bufferAuthority",
+            "isWritable": false,
+            "isSigner": true,
+            "isOptional": false,
+            "docs": "Buffer authority."
+          }
+        ],
+        "data": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "identifier": "discriminator",
+              "defaultValueStrategy": "omitted",
+              "type": {
+                "kind": "integerTypeNode",
+                "format": "u32",
+                "endian": "le"
+              },
+              "defaultValue": {
+                "kind": "integerValueNode",
+                "value": "1"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "identifier": "offset",
+              "type": {
+                "kind": "integerTypeNode",
+                "format": "u32",
+                "endian": "le"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "identifier": "bytes",
+              "type": {
+                "kind": "bytesTypeNode",
+                "transforms": [
+                  {
+                    "kind": "sizePrefixTransformNode",
+                    "prefix": {
+                      "kind": "integerTypeNode",
+                      "format": "u64",
+                      "endian": "le"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "discriminators": [
+          {
+            "kind": "fieldDiscriminatorNode",
+            "path": "discriminator",
+            "offset": 0
+          }
+        ]
+      },
+      {
+        "kind": "instructionNode",
+        "identifier": "deployWithMaxDataLen",
+        "optionalAccountStrategy": "omitted",
+        "accounts": [
+          {
+            "kind": "instructionAccountNode",
+            "identifier": "payerAccount",
             "isWritable": true,
             "isSigner": true,
             "isOptional": false,
-            "docs": [
-              "Payer account that will pay to create the ProgramData account."
-            ]
+            "docs": "Payer account that will pay to create the ProgramData account."
           },
           {
             "kind": "instructionAccountNode",
-            "name": "programDataAccount",
+            "identifier": "programDataAccount",
             "isWritable": true,
             "isSigner": false,
             "isOptional": false,
-            "docs": [
-              "ProgramData account (uninitialized)."
-            ]
+            "docs": "ProgramData account (uninitialized)."
           },
           {
             "kind": "instructionAccountNode",
-            "name": "programAccount",
+            "identifier": "programAccount",
             "isWritable": true,
             "isSigner": false,
             "isOptional": false,
-            "docs": [
-              "Program account (uninitialized)."
-            ]
+            "docs": "Program account (uninitialized)."
           },
           {
             "kind": "instructionAccountNode",
-            "name": "bufferAccount",
+            "identifier": "bufferAccount",
             "isWritable": true,
             "isSigner": false,
             "isOptional": false,
-            "docs": [
-              "Buffer account where the program data has been written."
-            ]
+            "docs": "Buffer account where the program data has been written."
           },
           {
             "kind": "instructionAccountNode",
-            "name": "rentSysvar",
+            "identifier": "rentSysvar",
             "isWritable": false,
             "isSigner": false,
             "isOptional": false,
-            "docs": [
-              "Rent sysvar."
-            ],
+            "docs": "Rent sysvar.",
             "defaultValue": {
               "kind": "publicKeyValueNode",
               "publicKey": "SysvarRent111111111111111111111111111111111"
@@ -194,13 +183,11 @@
           },
           {
             "kind": "instructionAccountNode",
-            "name": "clockSysvar",
+            "identifier": "clockSysvar",
             "isWritable": false,
             "isSigner": false,
             "isOptional": false,
-            "docs": [
-              "Clock sysvar."
-            ],
+            "docs": "Clock sysvar.",
             "defaultValue": {
               "kind": "publicKeyValueNode",
               "publicKey": "SysvarC1ock11111111111111111111111111111111"
@@ -208,13 +195,11 @@
           },
           {
             "kind": "instructionAccountNode",
-            "name": "systemProgram",
+            "identifier": "systemProgram",
             "isWritable": false,
             "isSigner": false,
             "isOptional": false,
-            "docs": [
-              "System program."
-            ],
+            "docs": "System program.",
             "defaultValue": {
               "kind": "publicKeyValueNode",
               "publicKey": "11111111111111111111111111111111",
@@ -223,105 +208,96 @@
           },
           {
             "kind": "instructionAccountNode",
-            "name": "authority",
+            "identifier": "authority",
             "isWritable": false,
             "isSigner": true,
             "isOptional": false,
-            "docs": [
-              "Authority."
-            ],
+            "docs": "Authority.",
             "defaultValue": {
               "kind": "identityValueNode"
             }
           }
         ],
-        "arguments": [
-          {
-            "kind": "instructionArgumentNode",
-            "name": "discriminator",
-            "defaultValueStrategy": "omitted",
-            "type": {
-              "kind": "numberTypeNode",
-              "format": "u32",
-              "endian": "le"
+        "data": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "identifier": "discriminator",
+              "defaultValueStrategy": "omitted",
+              "type": {
+                "kind": "integerTypeNode",
+                "format": "u32",
+                "endian": "le"
+              },
+              "defaultValue": {
+                "kind": "integerValueNode",
+                "value": "2"
+              }
             },
-            "defaultValue": {
-              "kind": "numberValueNode",
-              "number": 2
+            {
+              "kind": "structFieldTypeNode",
+              "identifier": "maxDataLen",
+              "type": {
+                "kind": "integerTypeNode",
+                "format": "u64",
+                "endian": "le"
+              }
             }
-          },
-          {
-            "kind": "instructionArgumentNode",
-            "name": "maxDataLen",
-            "type": {
-              "kind": "numberTypeNode",
-              "format": "u64",
-              "endian": "le"
-            }
-          }
-        ],
+          ]
+        },
         "discriminators": [
           {
             "kind": "fieldDiscriminatorNode",
-            "name": "discriminator",
+            "path": "discriminator",
             "offset": 0
           }
         ]
       },
       {
         "kind": "instructionNode",
-        "name": "upgrade",
+        "identifier": "upgrade",
         "optionalAccountStrategy": "omitted",
         "accounts": [
           {
             "kind": "instructionAccountNode",
-            "name": "programDataAccount",
+            "identifier": "programDataAccount",
             "isWritable": true,
             "isSigner": false,
             "isOptional": false,
-            "docs": [
-              "ProgramData account."
-            ]
+            "docs": "ProgramData account."
           },
           {
             "kind": "instructionAccountNode",
-            "name": "programAccount",
+            "identifier": "programAccount",
             "isWritable": true,
             "isSigner": false,
             "isOptional": false,
-            "docs": [
-              "Program account."
-            ]
+            "docs": "Program account."
           },
           {
             "kind": "instructionAccountNode",
-            "name": "bufferAccount",
+            "identifier": "bufferAccount",
             "isWritable": true,
             "isSigner": false,
             "isOptional": false,
-            "docs": [
-              "Buffer account where the new program data has been written."
-            ]
+            "docs": "Buffer account where the new program data has been written."
           },
           {
             "kind": "instructionAccountNode",
-            "name": "spillAccount",
+            "identifier": "spillAccount",
             "isWritable": true,
             "isSigner": false,
             "isOptional": false,
-            "docs": [
-              "Spill account."
-            ]
+            "docs": "Spill account."
           },
           {
             "kind": "instructionAccountNode",
-            "name": "rentSysvar",
+            "identifier": "rentSysvar",
             "isWritable": false,
             "isSigner": false,
             "isOptional": false,
-            "docs": [
-              "Rent sysvar."
-            ],
+            "docs": "Rent sysvar.",
             "defaultValue": {
               "kind": "publicKeyValueNode",
               "publicKey": "SysvarRent111111111111111111111111111111111"
@@ -329,13 +305,11 @@
           },
           {
             "kind": "instructionAccountNode",
-            "name": "clockSysvar",
+            "identifier": "clockSysvar",
             "isWritable": false,
             "isSigner": false,
             "isOptional": false,
-            "docs": [
-              "Clock sysvar."
-            ],
+            "docs": "Clock sysvar.",
             "defaultValue": {
               "kind": "publicKeyValueNode",
               "publicKey": "SysvarC1ock11111111111111111111111111111111"
@@ -343,307 +317,292 @@
           },
           {
             "kind": "instructionAccountNode",
-            "name": "authority",
+            "identifier": "authority",
             "isWritable": false,
             "isSigner": true,
             "isOptional": false,
-            "docs": [
-              "Authority."
-            ],
+            "docs": "Authority.",
             "defaultValue": {
               "kind": "identityValueNode"
             }
           }
         ],
-        "arguments": [
-          {
-            "kind": "instructionArgumentNode",
-            "name": "discriminator",
-            "defaultValueStrategy": "omitted",
-            "type": {
-              "kind": "numberTypeNode",
-              "format": "u32",
-              "endian": "le"
-            },
-            "defaultValue": {
-              "kind": "numberValueNode",
-              "number": 3
+        "data": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "identifier": "discriminator",
+              "defaultValueStrategy": "omitted",
+              "type": {
+                "kind": "integerTypeNode",
+                "format": "u32",
+                "endian": "le"
+              },
+              "defaultValue": {
+                "kind": "integerValueNode",
+                "value": "3"
+              }
             }
-          }
-        ],
+          ]
+        },
         "discriminators": [
           {
             "kind": "fieldDiscriminatorNode",
-            "name": "discriminator",
+            "path": "discriminator",
             "offset": 0
           }
         ]
       },
       {
         "kind": "instructionNode",
-        "name": "setAuthority",
+        "identifier": "setAuthority",
         "optionalAccountStrategy": "omitted",
         "accounts": [
           {
             "kind": "instructionAccountNode",
-            "name": "bufferOrProgramDataAccount",
+            "identifier": "bufferOrProgramDataAccount",
             "isWritable": true,
             "isSigner": false,
             "isOptional": false,
-            "docs": [
-              "Buffer or ProgramData account."
-            ]
+            "docs": "Buffer or ProgramData account."
           },
           {
             "kind": "instructionAccountNode",
-            "name": "currentAuthority",
+            "identifier": "currentAuthority",
             "isWritable": false,
             "isSigner": true,
             "isOptional": false,
-            "docs": [
-              "Current authority."
-            ]
+            "docs": "Current authority."
           },
           {
             "kind": "instructionAccountNode",
-            "name": "newAuthority",
+            "identifier": "newAuthority",
             "isWritable": false,
             "isSigner": false,
             "isOptional": true,
-            "docs": [
-              "New authority (optional)."
-            ]
+            "docs": "New authority (optional)."
           }
         ],
-        "arguments": [
-          {
-            "kind": "instructionArgumentNode",
-            "name": "discriminator",
-            "defaultValueStrategy": "omitted",
-            "type": {
-              "kind": "numberTypeNode",
-              "format": "u32",
-              "endian": "le"
-            },
-            "defaultValue": {
-              "kind": "numberValueNode",
-              "number": 4
+        "data": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "identifier": "discriminator",
+              "defaultValueStrategy": "omitted",
+              "type": {
+                "kind": "integerTypeNode",
+                "format": "u32",
+                "endian": "le"
+              },
+              "defaultValue": {
+                "kind": "integerValueNode",
+                "value": "4"
+              }
             }
-          }
-        ],
+          ]
+        },
         "discriminators": [
           {
             "kind": "fieldDiscriminatorNode",
-            "name": "discriminator",
+            "path": "discriminator",
             "offset": 0
           }
         ]
       },
       {
         "kind": "instructionNode",
-        "name": "close",
+        "identifier": "close",
         "optionalAccountStrategy": "omitted",
         "accounts": [
           {
             "kind": "instructionAccountNode",
-            "name": "bufferOrProgramDataAccount",
+            "identifier": "bufferOrProgramDataAccount",
             "isWritable": true,
             "isSigner": false,
             "isOptional": false,
-            "docs": [
-              "Buffer or ProgramData account to close."
-            ]
+            "docs": "Buffer or ProgramData account to close."
           },
           {
             "kind": "instructionAccountNode",
-            "name": "destinationAccount",
+            "identifier": "destinationAccount",
             "isWritable": true,
             "isSigner": false,
             "isOptional": false,
-            "docs": [
-              "Destination account for reclaimed lamports."
-            ]
+            "docs": "Destination account for reclaimed lamports."
           },
           {
             "kind": "instructionAccountNode",
-            "name": "authority",
+            "identifier": "authority",
             "isWritable": false,
             "isSigner": true,
             "isOptional": true,
-            "docs": [
-              "Authority (optional)."
-            ]
+            "docs": "Authority (optional)."
           },
           {
             "kind": "instructionAccountNode",
-            "name": "programAccount",
+            "identifier": "programAccount",
             "isWritable": true,
             "isSigner": false,
             "isOptional": true,
-            "docs": [
-              "Program account (optional)."
-            ]
+            "docs": "Program account (optional)."
           }
         ],
-        "arguments": [
-          {
-            "kind": "instructionArgumentNode",
-            "name": "discriminator",
-            "defaultValueStrategy": "omitted",
-            "type": {
-              "kind": "numberTypeNode",
-              "format": "u32",
-              "endian": "le"
-            },
-            "defaultValue": {
-              "kind": "numberValueNode",
-              "number": 5
+        "data": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "identifier": "discriminator",
+              "defaultValueStrategy": "omitted",
+              "type": {
+                "kind": "integerTypeNode",
+                "format": "u32",
+                "endian": "le"
+              },
+              "defaultValue": {
+                "kind": "integerValueNode",
+                "value": "5"
+              }
             }
-          }
-        ],
+          ]
+        },
         "discriminators": [
           {
             "kind": "fieldDiscriminatorNode",
-            "name": "discriminator",
+            "path": "discriminator",
             "offset": 0
           }
         ]
       },
       {
         "kind": "instructionNode",
-        "name": "extendProgram",
+        "identifier": "extendProgram",
         "optionalAccountStrategy": "omitted",
         "accounts": [
           {
             "kind": "instructionAccountNode",
-            "name": "programDataAccount",
+            "identifier": "programDataAccount",
             "isWritable": true,
             "isSigner": false,
             "isOptional": false,
-            "docs": [
-              "ProgramData account."
-            ]
+            "docs": "ProgramData account."
           },
           {
             "kind": "instructionAccountNode",
-            "name": "programAccount",
+            "identifier": "programAccount",
             "isWritable": true,
             "isSigner": false,
             "isOptional": false,
-            "docs": [
-              "Program account."
-            ]
+            "docs": "Program account."
           },
           {
             "kind": "instructionAccountNode",
-            "name": "systemProgram",
+            "identifier": "systemProgram",
             "isWritable": false,
             "isSigner": false,
             "isOptional": true,
-            "docs": [
-              "System program (optional)."
-            ]
+            "docs": "System program (optional)."
           },
           {
             "kind": "instructionAccountNode",
-            "name": "payer",
+            "identifier": "payer",
             "isWritable": true,
             "isSigner": true,
             "isOptional": true,
-            "docs": [
-              "Payer."
-            ]
+            "docs": "Payer."
           }
         ],
-        "arguments": [
-          {
-            "kind": "instructionArgumentNode",
-            "name": "discriminator",
-            "defaultValueStrategy": "omitted",
-            "type": {
-              "kind": "numberTypeNode",
-              "format": "u32",
-              "endian": "le"
+        "data": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "identifier": "discriminator",
+              "defaultValueStrategy": "omitted",
+              "type": {
+                "kind": "integerTypeNode",
+                "format": "u32",
+                "endian": "le"
+              },
+              "defaultValue": {
+                "kind": "integerValueNode",
+                "value": "6"
+              }
             },
-            "defaultValue": {
-              "kind": "numberValueNode",
-              "number": 6
+            {
+              "kind": "structFieldTypeNode",
+              "identifier": "additionalBytes",
+              "type": {
+                "kind": "integerTypeNode",
+                "format": "u32",
+                "endian": "le"
+              }
             }
-          },
-          {
-            "kind": "instructionArgumentNode",
-            "name": "additionalBytes",
-            "type": {
-              "kind": "numberTypeNode",
-              "format": "u32",
-              "endian": "le"
-            }
-          }
-        ],
+          ]
+        },
         "discriminators": [
           {
             "kind": "fieldDiscriminatorNode",
-            "name": "discriminator",
+            "path": "discriminator",
             "offset": 0
           }
         ]
       },
       {
         "kind": "instructionNode",
-        "name": "setAuthorityChecked",
+        "identifier": "setAuthorityChecked",
         "optionalAccountStrategy": "omitted",
         "accounts": [
           {
             "kind": "instructionAccountNode",
-            "name": "bufferOrProgramDataAccount",
+            "identifier": "bufferOrProgramDataAccount",
             "isWritable": true,
             "isSigner": false,
             "isOptional": false,
-            "docs": [
-              "Buffer or ProgramData account to change the authority of."
-            ]
+            "docs": "Buffer or ProgramData account to change the authority of."
           },
           {
             "kind": "instructionAccountNode",
-            "name": "currentAuthority",
+            "identifier": "currentAuthority",
             "isWritable": false,
             "isSigner": true,
             "isOptional": false,
-            "docs": [
-              "Current authority."
-            ]
+            "docs": "Current authority."
           },
           {
             "kind": "instructionAccountNode",
-            "name": "newAuthority",
+            "identifier": "newAuthority",
             "isWritable": false,
             "isSigner": true,
             "isOptional": false,
-            "docs": [
-              "New authority."
-            ]
+            "docs": "New authority."
           }
         ],
-        "arguments": [
-          {
-            "kind": "instructionArgumentNode",
-            "name": "discriminator",
-            "defaultValueStrategy": "omitted",
-            "type": {
-              "kind": "numberTypeNode",
-              "format": "u32",
-              "endian": "le"
-            },
-            "defaultValue": {
-              "kind": "numberValueNode",
-              "number": 7
+        "data": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "identifier": "discriminator",
+              "defaultValueStrategy": "omitted",
+              "type": {
+                "kind": "integerTypeNode",
+                "format": "u32",
+                "endian": "le"
+              },
+              "defaultValue": {
+                "kind": "integerValueNode",
+                "value": "7"
+              }
             }
-          }
-        ],
+          ]
+        },
         "discriminators": [
           {
             "kind": "fieldDiscriminatorNode",
-            "name": "discriminator",
+            "path": "discriminator",
             "offset": 0
           }
         ]

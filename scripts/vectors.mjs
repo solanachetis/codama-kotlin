@@ -87,10 +87,10 @@ const seedEncoders = {
   u64: (v) => getU64Encoder().encode(BigInt(v)),
 };
 const squads = async (id, pdaName, values) => {
-  const pda = squadsIdl.program.pdas.find((p) => p.name === pdaName);
+  const pda = squadsIdl.program.pdas.find((p) => p.identifier === pdaName);
   const seeds = pda.seeds.map((s) => {
     if (s.kind === 'constantPdaSeedNode') return getUtf8Encoder().encode(s.value.string);
-    return seedEncoders[s.type.kind === 'numberTypeNode' ? s.type.format : s.type.kind](values[s.name]);
+    return seedEncoders[s.type.kind === 'integerTypeNode' ? s.type.format : s.type.kind](values[s.identifier]);
   });
   const [address, bump] = await getProgramDerivedAddress({ programAddress: squadsIdl.program.publicKey, seeds });
   return { id, pda: pdaName, seeds: values, address, bump };
@@ -108,25 +108,24 @@ const constantBytes = (s) => {
     stringValueNode: () => [getUtf8Encoder(), v.string],
     bytesValueNode: () => [v.encoding === 'base16' ? getBase16Encoder() : getUtf8Encoder(), v.data],
     publicKeyValueNode: () => [getAddressEncoder(), v.publicKey],
-    numberValueNode: () => [numberEncoder(s.type), v.number],
+    integerValueNode: () => [numberEncoder(s.type), Number(v.value)],
   }[v.kind]();
-  const sized = (type) => {
-    if (type.kind === 'sizePrefixTypeNode') return addEncoderSizePrefix(sized(type.type), numberEncoder(type.prefix));
-    if (type.kind === 'fixedSizeTypeNode') return fixEncoderSize(sized(type.type), type.size);
-    return encoder;
-  };
-  return sized(s.type).encode(value);
+  const transformed = (s.type.transforms ?? []).reduce((inner, t) => ({
+    sizePrefixTransformNode: () => addEncoderSizePrefix(inner, numberEncoder(t.prefix)),
+    fixedSizeTransformNode: () => fixEncoderSize(inner, t.size),
+  }[t.kind]()), encoder);
+  return transformed.encode(value);
 };
 const variableBytes = (s, value) => {
   if (s.type.kind === 'publicKeyTypeNode') return getAddressEncoder().encode(value);
   if (s.type.kind === 'stringTypeNode') return getUtf8Encoder().encode(value);
   if (s.type.kind === 'bytesTypeNode') return getBase16Encoder().encode(value);
-  if (s.type.kind === 'numberTypeNode') return numberEncoder(s.type).encode(s.type.format === 'i64' ? BigInt(value) : value);
+  if (s.type.kind === 'integerTypeNode') return numberEncoder(s.type).encode(s.type.format === 'i64' ? BigInt(value) : value);
   throw new Error(`no Kit encoder for ${s.type.kind}`);
 };
 const seedCase = async (id, pdaName, values = {}) => {
-  const pda = seedsIdl.program.pdas.find((p) => p.name === pdaName);
-  const seeds = pda.seeds.map((s) => (s.kind === 'constantPdaSeedNode' ? constantBytes(s) : variableBytes(s, values[s.name])));
+  const pda = seedsIdl.program.pdas.find((p) => p.identifier === pdaName);
+  const seeds = pda.seeds.map((s) => (s.kind === 'constantPdaSeedNode' ? constantBytes(s) : variableBytes(s, values[s.identifier])));
   const [address, bump] = await getProgramDerivedAddress({ programAddress: seedsIdl.program.publicKey, seeds });
   return { id, pda: pdaName, seeds: values, address, bump };
 };

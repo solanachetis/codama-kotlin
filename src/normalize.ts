@@ -1,4 +1,15 @@
-import type { RootNode } from 'codama';
+/** A node in the shape the renderer works with: the one of Codama 1.x (see fromV2.ts), which Codama 2 has no types for. */
+export interface RendererNode {
+  readonly kind: string;
+  readonly name: string;
+  readonly docs?: readonly string[];
+  readonly [attribute: string]: any;
+}
+
+export interface RendererRoot {
+  readonly program: RendererNode;
+  readonly additionalPrograms?: readonly RendererNode[];
+}
 
 /** Lists that Codama 1.x leaves out of the JSON when they are empty. */
 const LISTS: Record<string, readonly string[]> = {
@@ -70,7 +81,7 @@ function inlineAliases(program: any): any {
 }
 
 /** The same IDL written with fewer kinds of nodes, so the renderer has fewer cases to know. The input is not changed. */
-export function normalizeRoot(root: RootNode): RootNode {
+export function normalizeRoot(root: RendererRoot): RendererRoot {
   const simple = simplify(root);
   return {
     ...simple,

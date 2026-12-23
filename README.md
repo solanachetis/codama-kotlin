@@ -43,7 +43,15 @@ CI regenerates every client from its IDL on every push and asserts `git diff --e
 ## Quickstart
 
 ```bash
-npm install --save-dev codama codama-kotlin
+npm install --save-dev codama@rc codama-kotlin
+```
+
+Version 0.2 reads **Codama 2** IDLs only and needs Node.js 22.12 or later. Codama 2 is still a release candidate, hence the
+`rc` tag. Convert a Codama 1.x IDL once with the official tool:
+
+```bash
+npm install --save-dev @codama/upgrade@rc
+npx codama upgrade idl/token.json
 ```
 
 ### 1. As a Codama Visitor (TypeScript / JavaScript)
@@ -140,7 +148,8 @@ cd kotlin-demo
 - **Not generated:** events, constants and sub-instructions of the IDL are left out. Everything else either works or stops the generation with an error.
 - **Refused for now:** text or structs with a fixed size, an option directly inside an option, and lists of extra accounts where only some of them sign.
 - **Parsers read what the IDL describes:** extra accounts and different signer or writable flags are not reported, so a wallet guard must also look at the original instruction.
-- **Codama 1.x IDLs only:** the format of Codama 2 (release candidate) is not read yet.
+- **Codama 2 IDLs only**, tested with the release candidate `2.0.0-rc.1`. Codama 1.x IDLs must be converted first (see Quickstart).
+- **`codama run` fails on Windows** in that release candidate, before it reaches the renderer: use the `codama-kotlin` command there.
 - **Defaults that only the app knows** (payer, identity, resolvers, bumps) are required parameters in Kotlin.
 - **Additional programs:** only PDAs from `additionalPrograms` are generated (not their instructions).
 - **Gradle plugin:** not yet packaged as a Gradle plugin — run the Codama visitor / CLI and commit or wire a Gradle exec task.
@@ -155,6 +164,7 @@ src/                           TypeScript Codama Visitor renderer & CLI
   index.ts                     Public API: renderVisitor, getRenderMapVisitor, renderKotlinFiles
   cli.ts                       CLI entrypoint (`codama-kotlin generate ...`)
   render.ts                    RootNode visitor & file emission
+  fromV2.ts                    Reads Codama 2 nodes, refuses the ones it does not know
   types.ts                     Type mapping, u128/i128, structs, sealed enums
   instructions.ts              Sync/async instruction builders (pdaValueNode) & parsers
   pdas.ts                      PDA finders

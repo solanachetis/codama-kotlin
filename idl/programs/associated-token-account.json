@@ -1,34 +1,30 @@
 {
   "kind": "rootNode",
   "standard": "codama",
-  "version": "1.8.0",
+  "version": "2.0.0",
   "program": {
     "kind": "programNode",
-    "name": "associatedTokenAccount",
+    "identifier": "associatedTokenAccount",
     "publicKey": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL",
     "version": "0.1.0",
     "instructions": [
       {
         "kind": "instructionNode",
-        "name": "create",
+        "identifier": "create",
         "accounts": [
           {
             "kind": "instructionAccountNode",
-            "name": "funder",
+            "identifier": "funder",
             "isWritable": true,
             "isSigner": true,
-            "docs": [
-              "Funding account (must be a system account)"
-            ]
+            "docs": "Funding account (must be a system account)"
           },
           {
             "kind": "instructionAccountNode",
-            "name": "associatedTokenAccount",
+            "identifier": "associatedTokenAccount",
             "isWritable": true,
             "isSigner": false,
-            "docs": [
-              "Associated token account address to be created"
-            ],
+            "docs": "Associated token account address to be created",
             "display": {
               "kind": "instructionAccountDisplayNode",
               "label": "Token Account"
@@ -36,30 +32,24 @@
           },
           {
             "kind": "instructionAccountNode",
-            "name": "wallet",
+            "identifier": "wallet",
             "isWritable": false,
             "isSigner": false,
-            "docs": [
-              "Wallet address for the new associated token account"
-            ]
+            "docs": "Wallet address for the new associated token account"
           },
           {
             "kind": "instructionAccountNode",
-            "name": "mint",
+            "identifier": "mint",
             "isWritable": false,
             "isSigner": false,
-            "docs": [
-              "The token mint for the new associated token account"
-            ]
+            "docs": "The token mint for the new associated token account"
           },
           {
             "kind": "instructionAccountNode",
-            "name": "systemProgram",
+            "identifier": "systemProgram",
             "isWritable": false,
             "isSigner": false,
-            "docs": [
-              "System program"
-            ],
+            "docs": "System program",
             "defaultValue": {
               "kind": "publicKeyValueNode",
               "publicKey": "11111111111111111111111111111111"
@@ -71,38 +61,39 @@
           },
           {
             "kind": "instructionAccountNode",
-            "name": "tokenProgram",
+            "identifier": "tokenProgram",
             "isWritable": false,
             "isSigner": false,
-            "docs": [
-              "SPL Token program"
-            ]
+            "docs": "SPL Token program"
           }
         ],
-        "arguments": [
-          {
-            "kind": "instructionArgumentNode",
-            "name": "discriminator",
-            "defaultValueStrategy": "omitted",
-            "type": {
-              "kind": "numberTypeNode",
-              "format": "u8",
-              "endian": "le"
-            },
-            "defaultValue": {
-              "kind": "numberValueNode",
-              "number": 0
-            },
-            "display": {
-              "kind": "structFieldDisplayNode",
-              "skip": "always"
+        "data": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "identifier": "discriminator",
+              "defaultValueStrategy": "omitted",
+              "type": {
+                "kind": "integerTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "defaultValue": {
+                "kind": "integerValueNode",
+                "value": "0"
+              },
+              "display": {
+                "kind": "structFieldDisplayNode",
+                "skip": "always"
+              }
             }
-          }
-        ],
+          ]
+        },
         "discriminators": [
           {
             "kind": "fieldDiscriminatorNode",
-            "name": "discriminator",
+            "path": "discriminator",
             "offset": 0
           }
         ],
@@ -114,25 +105,21 @@
       },
       {
         "kind": "instructionNode",
-        "name": "createIdempotent",
+        "identifier": "createIdempotent",
         "accounts": [
           {
             "kind": "instructionAccountNode",
-            "name": "funder",
+            "identifier": "funder",
             "isWritable": true,
             "isSigner": true,
-            "docs": [
-              "Funding account (must be a system account)"
-            ]
+            "docs": "Funding account (must be a system account)"
           },
           {
             "kind": "instructionAccountNode",
-            "name": "associatedTokenAccount",
+            "identifier": "associatedTokenAccount",
             "isWritable": true,
             "isSigner": false,
-            "docs": [
-              "Associated token account address to be created"
-            ],
+            "docs": "Associated token account address to be created",
             "display": {
               "kind": "instructionAccountDisplayNode",
               "label": "Token Account"
@@ -140,30 +127,24 @@
           },
           {
             "kind": "instructionAccountNode",
-            "name": "wallet",
+            "identifier": "wallet",
             "isWritable": false,
             "isSigner": false,
-            "docs": [
-              "Wallet address for the new associated token account"
-            ]
+            "docs": "Wallet address for the new associated token account"
           },
           {
             "kind": "instructionAccountNode",
-            "name": "mint",
+            "identifier": "mint",
             "isWritable": false,
             "isSigner": false,
-            "docs": [
-              "The token mint for the new associated token account"
-            ]
+            "docs": "The token mint for the new associated token account"
           },
           {
             "kind": "instructionAccountNode",
-            "name": "systemProgram",
+            "identifier": "systemProgram",
             "isWritable": false,
             "isSigner": false,
-            "docs": [
-              "System program"
-            ],
+            "docs": "System program",
             "defaultValue": {
               "kind": "publicKeyValueNode",
               "publicKey": "11111111111111111111111111111111"
@@ -175,38 +156,39 @@
           },
           {
             "kind": "instructionAccountNode",
-            "name": "tokenProgram",
+            "identifier": "tokenProgram",
             "isWritable": false,
             "isSigner": false,
-            "docs": [
-              "SPL Token program"
-            ]
+            "docs": "SPL Token program"
           }
         ],
-        "arguments": [
-          {
-            "kind": "instructionArgumentNode",
-            "name": "discriminator",
-            "defaultValueStrategy": "omitted",
-            "type": {
-              "kind": "numberTypeNode",
-              "format": "u8",
-              "endian": "le"
-            },
-            "defaultValue": {
-              "kind": "numberValueNode",
-              "number": 1
-            },
-            "display": {
-              "kind": "structFieldDisplayNode",
-              "skip": "always"
+        "data": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "identifier": "discriminator",
+              "defaultValueStrategy": "omitted",
+              "type": {
+                "kind": "integerTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "defaultValue": {
+                "kind": "integerValueNode",
+                "value": "1"
+              },
+              "display": {
+                "kind": "structFieldDisplayNode",
+                "skip": "always"
+              }
             }
-          }
-        ],
+          ]
+        },
         "discriminators": [
           {
             "kind": "fieldDiscriminatorNode",
-            "name": "discriminator",
+            "path": "discriminator",
             "offset": 0
           }
         ],
@@ -218,17 +200,15 @@
       },
       {
         "kind": "instructionNode",
-        "name": "recoverNested",
+        "identifier": "recoverNested",
         "optionalAccountStrategy": "omitted",
         "accounts": [
           {
             "kind": "instructionAccountNode",
-            "name": "nestedAssociatedTokenAccount",
+            "identifier": "nestedAssociatedTokenAccount",
             "isWritable": true,
             "isSigner": false,
-            "docs": [
-              "Nested associated token account, must be owned by `owner_associated_token_account`"
-            ],
+            "docs": "Nested associated token account, must be owned by `owner_associated_token_account`",
             "display": {
               "kind": "instructionAccountDisplayNode",
               "label": "Nested Token Account"
@@ -236,21 +216,17 @@
           },
           {
             "kind": "instructionAccountNode",
-            "name": "nestedMint",
+            "identifier": "nestedMint",
             "isWritable": false,
             "isSigner": false,
-            "docs": [
-              "Token mint for the nested associated token account"
-            ]
+            "docs": "Token mint for the nested associated token account"
           },
           {
             "kind": "instructionAccountNode",
-            "name": "destinationAssociatedTokenAccount",
+            "identifier": "destinationAssociatedTokenAccount",
             "isWritable": true,
             "isSigner": false,
-            "docs": [
-              "Wallet's associated token account"
-            ],
+            "docs": "Wallet's associated token account",
             "display": {
               "kind": "instructionAccountDisplayNode",
               "label": "Destination Token Account"
@@ -258,12 +234,10 @@
           },
           {
             "kind": "instructionAccountNode",
-            "name": "ownerAssociatedTokenAccount",
+            "identifier": "ownerAssociatedTokenAccount",
             "isWritable": false,
             "isSigner": false,
-            "docs": [
-              "Owner associated token account address, must be owned by `wallet`"
-            ],
+            "docs": "Owner associated token account address, must be owned by `wallet`",
             "display": {
               "kind": "instructionAccountDisplayNode",
               "label": "Owner Token Account"
@@ -271,66 +245,61 @@
           },
           {
             "kind": "instructionAccountNode",
-            "name": "ownerMint",
+            "identifier": "ownerMint",
             "isWritable": false,
             "isSigner": false,
-            "docs": [
-              "Token mint for the owner associated token account"
-            ]
+            "docs": "Token mint for the owner associated token account"
           },
           {
             "kind": "instructionAccountNode",
-            "name": "wallet",
+            "identifier": "wallet",
             "isWritable": true,
             "isSigner": "either",
-            "docs": [
-              "Wallet address for the owner associated token account. If multisig, not a signer."
-            ]
+            "docs": "Wallet address for the owner associated token account. If multisig, not a signer."
           },
           {
             "kind": "instructionAccountNode",
-            "name": "ownerTokenProgram",
+            "identifier": "ownerTokenProgram",
             "isWritable": false,
             "isSigner": false,
-            "docs": [
-              "Token program for the owner mint"
-            ]
+            "docs": "Token program for the owner mint"
           },
           {
             "kind": "instructionAccountNode",
-            "name": "nestedTokenProgram",
+            "identifier": "nestedTokenProgram",
             "isWritable": false,
             "isSigner": false,
             "isOptional": true,
-            "docs": [
-              "Optional token program for the nested mint, if different from the owner mint's token program. Required when the wallet is a multisig."
-            ]
+            "docs": "Optional token program for the nested mint, if different from the owner mint's token program. Required when the wallet is a multisig."
           }
         ],
-        "arguments": [
-          {
-            "kind": "instructionArgumentNode",
-            "name": "discriminator",
-            "defaultValueStrategy": "omitted",
-            "type": {
-              "kind": "numberTypeNode",
-              "format": "u8",
-              "endian": "le"
-            },
-            "defaultValue": {
-              "kind": "numberValueNode",
-              "number": 2
-            },
-            "display": {
-              "kind": "structFieldDisplayNode",
-              "skip": "always"
+        "data": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "identifier": "discriminator",
+              "defaultValueStrategy": "omitted",
+              "type": {
+                "kind": "integerTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "defaultValue": {
+                "kind": "integerValueNode",
+                "value": "2"
+              },
+              "display": {
+                "kind": "structFieldDisplayNode",
+                "skip": "always"
+              }
             }
-          }
-        ],
+          ]
+        },
         "discriminators": [
           {
             "kind": "fieldDiscriminatorNode",
-            "name": "discriminator",
+            "path": "discriminator",
             "offset": 0
           }
         ],
@@ -342,26 +311,22 @@
       },
       {
         "kind": "instructionNode",
-        "name": "createWithArgs",
+        "identifier": "createWithArgs",
         "optionalAccountStrategy": "omitted",
         "accounts": [
           {
             "kind": "instructionAccountNode",
-            "name": "funder",
+            "identifier": "funder",
             "isWritable": true,
             "isSigner": true,
-            "docs": [
-              "Funding account (must be a system account)"
-            ]
+            "docs": "Funding account (must be a system account)"
           },
           {
             "kind": "instructionAccountNode",
-            "name": "associatedTokenAccount",
+            "identifier": "associatedTokenAccount",
             "isWritable": true,
             "isSigner": false,
-            "docs": [
-              "Associated token account address to be created"
-            ],
+            "docs": "Associated token account address to be created",
             "display": {
               "kind": "instructionAccountDisplayNode",
               "label": "Token Account"
@@ -369,30 +334,24 @@
           },
           {
             "kind": "instructionAccountNode",
-            "name": "wallet",
+            "identifier": "wallet",
             "isWritable": false,
             "isSigner": false,
-            "docs": [
-              "Wallet address for the new associated token account"
-            ]
+            "docs": "Wallet address for the new associated token account"
           },
           {
             "kind": "instructionAccountNode",
-            "name": "mint",
+            "identifier": "mint",
             "isWritable": false,
             "isSigner": false,
-            "docs": [
-              "The token mint for the new associated token account"
-            ]
+            "docs": "The token mint for the new associated token account"
           },
           {
             "kind": "instructionAccountNode",
-            "name": "systemProgram",
+            "identifier": "systemProgram",
             "isWritable": false,
             "isSigner": false,
-            "docs": [
-              "System program"
-            ],
+            "docs": "System program",
             "defaultValue": {
               "kind": "publicKeyValueNode",
               "publicKey": "11111111111111111111111111111111"
@@ -404,22 +363,18 @@
           },
           {
             "kind": "instructionAccountNode",
-            "name": "tokenProgram",
+            "identifier": "tokenProgram",
             "isWritable": false,
             "isSigner": false,
-            "docs": [
-              "SPL Token program"
-            ]
+            "docs": "SPL Token program"
           },
           {
             "kind": "instructionAccountNode",
-            "name": "rentSysvar",
+            "identifier": "rentSysvar",
             "isWritable": false,
             "isSigner": false,
             "isOptional": true,
-            "docs": [
-              "Optional rent sysvar"
-            ],
+            "docs": "Optional rent sysvar",
             "defaultValue": {
               "kind": "publicKeyValueNode",
               "publicKey": "SysvarRent111111111111111111111111111111111"
@@ -430,64 +385,67 @@
             }
           }
         ],
-        "arguments": [
-          {
-            "kind": "instructionArgumentNode",
-            "name": "discriminator",
-            "defaultValueStrategy": "omitted",
-            "type": {
-              "kind": "numberTypeNode",
-              "format": "u8",
-              "endian": "le"
+        "data": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "identifier": "discriminator",
+              "defaultValueStrategy": "omitted",
+              "type": {
+                "kind": "integerTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "defaultValue": {
+                "kind": "integerValueNode",
+                "value": "3"
+              },
+              "display": {
+                "kind": "structFieldDisplayNode",
+                "skip": "always"
+              }
             },
-            "defaultValue": {
-              "kind": "numberValueNode",
-              "number": 3
+            {
+              "kind": "structFieldTypeNode",
+              "identifier": "mode",
+              "type": {
+                "kind": "definedTypeLinkNode",
+                "identifier": "createMode"
+              }
             },
-            "display": {
-              "kind": "structFieldDisplayNode",
-              "skip": "always"
-            }
-          },
-          {
-            "kind": "instructionArgumentNode",
-            "name": "mode",
-            "type": {
-              "kind": "definedTypeLinkNode",
-              "name": "createMode"
-            }
-          },
-          {
-            "kind": "instructionArgumentNode",
-            "name": "bump",
-            "type": {
-              "kind": "numberTypeNode",
-              "format": "u8",
-              "endian": "le"
+            {
+              "kind": "structFieldTypeNode",
+              "identifier": "bump",
+              "type": {
+                "kind": "integerTypeNode",
+                "format": "u8",
+                "endian": "le"
+              },
+              "display": {
+                "kind": "structFieldDisplayNode",
+                "skip": "always"
+              }
             },
-            "display": {
-              "kind": "structFieldDisplayNode",
-              "skip": "always"
+            {
+              "kind": "structFieldTypeNode",
+              "identifier": "accountLen",
+              "type": {
+                "kind": "integerTypeNode",
+                "format": "u32",
+                "endian": "le"
+              },
+              "display": {
+                "kind": "structFieldDisplayNode",
+                "skip": "always"
+              }
             }
-          },
-          {
-            "kind": "instructionArgumentNode",
-            "name": "accountLen",
-            "type": {
-              "kind": "numberTypeNode",
-              "format": "u32",
-              "endian": "le"
-            },
-            "display": {
-              "kind": "structFieldDisplayNode",
-              "skip": "always"
-            }
-          }
-        ],
+          ]
+        },
         "discriminators": [
           {
             "kind": "fieldDiscriminatorNode",
-            "name": "discriminator",
+            "path": "discriminator",
             "offset": 0
           }
         ],
@@ -501,23 +459,23 @@
     "definedTypes": [
       {
         "kind": "definedTypeNode",
-        "name": "createMode",
+        "identifier": "createMode",
         "type": {
           "kind": "enumTypeNode",
           "variants": [
             {
-              "kind": "enumEmptyVariantTypeNode",
-              "name": "always",
+              "kind": "enumVariantTypeNode",
+              "identifier": "always",
               "discriminator": 0
             },
             {
-              "kind": "enumEmptyVariantTypeNode",
-              "name": "idempotent",
+              "kind": "enumVariantTypeNode",
+              "identifier": "idempotent",
               "discriminator": 1
             }
           ],
           "size": {
-            "kind": "numberTypeNode",
+            "kind": "integerTypeNode",
             "format": "u8",
             "endian": "le"
           }
@@ -527,25 +485,25 @@
     "pdas": [
       {
         "kind": "pdaNode",
-        "name": "associatedTokenPda",
+        "identifier": "associatedTokenPda",
         "seeds": [
           {
             "kind": "variablePdaSeedNode",
-            "name": "wallet",
+            "identifier": "wallet",
             "type": {
               "kind": "publicKeyTypeNode"
             }
           },
           {
             "kind": "variablePdaSeedNode",
-            "name": "tokenProgram",
+            "identifier": "tokenProgram",
             "type": {
               "kind": "publicKeyTypeNode"
             }
           },
           {
             "kind": "variablePdaSeedNode",
-            "name": "mint",
+            "identifier": "mint",
             "type": {
               "kind": "publicKeyTypeNode"
             }
@@ -556,7 +514,7 @@
     "errors": [
       {
         "kind": "errorNode",
-        "name": "invalidOwner",
+        "identifier": "invalidOwner",
         "code": 0,
         "message": "Associated token account owner does not match address derivation"
       }

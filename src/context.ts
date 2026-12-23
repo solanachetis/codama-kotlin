@@ -1,5 +1,5 @@
-import type { DefinedTypeNode, PdaNode, ProgramNode, RootNode, StructTypeNode } from 'codama';
 import { pascal } from './naming.js';
+import type { RendererNode, RendererRoot } from './normalize.js';
 
 /** Classes the generated code uses, with their full names. */
 const STANDARD: Record<string, string> = {
@@ -42,12 +42,12 @@ export interface NormalizedProgram {
   readonly docs?: readonly string[];
   readonly accounts: readonly any[];
   readonly instructions: readonly any[];
-  readonly definedTypes: readonly DefinedTypeNode[];
+  readonly definedTypes: readonly RendererNode[];
   readonly errors: readonly any[];
-  readonly pdas: readonly PdaNode[];
+  readonly pdas: readonly RendererNode[];
 }
 
-export function withLists(p: ProgramNode | Record<string, any>): NormalizedProgram {
+export function withLists(p: RendererNode): NormalizedProgram {
   return {
     accounts: [],
     instructions: [],
@@ -59,14 +59,13 @@ export function withLists(p: ProgramNode | Record<string, any>): NormalizedProgr
 }
 
 export interface PdaInfo {
-  readonly pda: PdaNode;
+  readonly pda: RendererNode;
   readonly program: NormalizedProgram;
   readonly fnName: string;
   readonly variableSeeds: readonly { name: string; ktType: string; type: any }[];
 }
 
 export class RenderContext {
-  readonly root: RootNode;
   readonly program: NormalizedProgram;
   readonly additionalPrograms: readonly NormalizedProgram[];
   readonly basePackage: string;
@@ -74,16 +73,15 @@ export class RenderContext {
   readonly emitRuntime: boolean;
   readonly programName: string;
   readonly programObject: string;
-  readonly definedTypes: Map<string, DefinedTypeNode>;
-  readonly inlineStructs: Array<{ name: string; struct: StructTypeNode }> = [];
+  readonly definedTypes: Map<string, RendererNode>;
+  readonly inlineStructs: Array<{ name: string; struct: any }> = [];
   readonly pdas: PdaInfo[] = [];
   readonly unsupported: string[] = [];
   /** Class names declared around the code being written: a type with the same name needs its full name there. */
   shadowed: ReadonlySet<string> = new Set();
   private varCounter = 0;
 
-  constructor(root: RootNode, options: RenderKotlinOptions) {
-    this.root = root;
+  constructor(root: RendererRoot, options: RenderKotlinOptions) {
     this.program = withLists(root.program);
     this.additionalPrograms = (root.additionalPrograms || []).map(withLists);
     this.basePackage = options.packageName;

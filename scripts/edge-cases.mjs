@@ -15,71 +15,72 @@ const [PROGRAM, OTHER, OWNER, CUSTOM] = [address(50), address(51), address(52), 
 const hex = (b) => Buffer.from(b).toString('hex');
 const key = (a) => `SolanaPublicKey.from("${a}")`;
 
-const num = (format, endian = 'le') => ({ kind: 'numberTypeNode', format, endian });
+const num = (format, endian = 'le') => ({ kind: format.startsWith('f') ? 'floatTypeNode' : 'integerTypeNode', format, endian });
 const u8 = num('u8');
 const publicKey = { kind: 'publicKeyTypeNode' };
-const link = (name) => ({ kind: 'definedTypeLinkNode', name });
-const field = (name, type, rest) => ({ kind: 'structFieldTypeNode', name, type, ...rest });
+const link = (identifier) => ({ kind: 'definedTypeLinkNode', identifier });
+const field = (identifier, type, rest) => ({ kind: 'structFieldTypeNode', identifier, type, ...rest });
 const struct = (...fields) => ({ kind: 'structTypeNode', fields });
-const defined = (name, type) => ({ kind: 'definedTypeNode', name, type });
+const tuple = (...items) => ({ kind: 'tupleTypeNode', items });
+const variant = (identifier, data) => ({ kind: 'enumVariantTypeNode', identifier, ...(data ? { data } : {}) });
+const defined = (identifier, type) => ({ kind: 'definedTypeNode', identifier, type });
 const list = (item, prefix) => ({ kind: 'arrayTypeNode', item, count: { kind: 'prefixedCountNode', prefix } });
-const text = (prefix) => ({ kind: 'sizePrefixTypeNode', type: { kind: 'stringTypeNode', encoding: 'utf8' }, prefix });
+const text = (prefix) => ({ kind: 'stringTypeNode', encoding: 'utf8', transforms: [{ kind: 'sizePrefixTransformNode', prefix }] });
 const omitted = (defaultValue) => ({ defaultValue, defaultValueStrategy: 'omitted' });
-const account = (name, rest) => ({ kind: 'instructionAccountNode', name, isWritable: false, isSigner: false, isOptional: false, ...rest });
-const arg = (name, type, rest) => ({ kind: 'instructionArgumentNode', name, type, ...rest });
-const from = (kind, name) => ({ kind, name });
-const pdaDefault = (name, seeds = [], rest) => ({
-  defaultValue: { kind: 'pdaValueNode', pda: { kind: 'pdaLinkNode', name }, seeds: seeds.map(([seed, value]) => ({ kind: 'pdaSeedValueNode', name: seed, value })), ...rest },
+const account = (identifier, rest) => ({ kind: 'instructionAccountNode', identifier, isWritable: false, isSigner: false, isOptional: false, ...rest });
+const from = (kind, identifier) => ({ kind, identifier });
+const pdaDefault = (identifier, seeds = [], rest) => ({
+  defaultValue: { kind: 'pdaValueNode', pda: { kind: 'pdaLinkNode', identifier }, seeds: seeds.map(([seed, value]) => ({ kind: 'pdaSeedValueNode', identifier: seed, value })), ...rest },
 });
 const word = (s) => ({ kind: 'constantPdaSeedNode', type: { kind: 'bytesTypeNode' }, value: { kind: 'bytesValueNode', encoding: 'base58', data: getBase58Decoder().decode(new TextEncoder().encode(s)) } });
-const seed = (name, type) => ({ kind: 'variablePdaSeedNode', name, type });
-const tag = (n) => arg('discriminator', u8, omitted({ kind: 'numberValueNode', number: n }));
+const seed = (identifier, type) => ({ kind: 'variablePdaSeedNode', identifier, type });
+const tag = (n) => field('discriminator', u8, omitted({ kind: 'integerValueNode', value: `${n}` }));
 
 const root = {
-  kind: 'rootNode', standard: 'codama', version: '1.8.0',
+  kind: 'rootNode', standard: 'codama', version: '2.0.0',
   program: {
-    kind: 'programNode', name: 'edge', publicKey: PROGRAM, version: '0.0.0',
+    kind: 'programNode', identifier: 'edge', publicKey: PROGRAM, version: '0.0.0',
     definedTypes: [
       defined('config', struct(field('fee', num('u16')))),
       defined('color', struct(field('r', u8), field('w', u8), field('v0', u8))),
-      defined('mode', { kind: 'enumTypeNode', size: u8, variants: ['slow', 'fast'].map((name) => ({ kind: 'enumEmptyVariantTypeNode', name })) }),
+      defined('mode', { kind: 'enumTypeNode', size: u8, variants: [variant('slow'), variant('fast')] }),
       defined('edgeInstruction', struct(field('x', u8))),
       defined('value', { kind: 'enumTypeNode', size: num('u16', 'be'), variants: [
-        { kind: 'enumTupleVariantTypeNode', name: 'string', tuple: { kind: 'tupleTypeNode', items: [text(u8)] } },
-        { kind: 'enumTupleVariantTypeNode', name: 'list', tuple: { kind: 'tupleTypeNode', items: [list(publicKey, u8)] } },
-        { kind: 'enumStructVariantTypeNode', name: 'nothing', struct: struct() },
+        variant('string', tuple(text(u8))),
+        variant('list', tuple(list(publicKey, u8))),
+        variant('nothing', struct()),
       ] }),
     ],
     accounts: [
-      { kind: 'accountNode', name: 'config', data: struct(field('x', num('u64'))) },
-      { kind: 'accountNode', name: 'pool', data: struct(
+      { kind: 'accountNode', identifier: 'config', data: struct(field('x', num('u64'))) },
+      { kind: 'accountNode', identifier: 'pool', data: struct(
         field('mode', link('mode'), omitted({ kind: 'enumValueNode', enum: link('mode'), variant: 'fast' })),
         field('config', link('config')),
         field('rate', num('f64'), {}),
       ) },
     ],
     pdas: [
-      { kind: 'pdaNode', name: 'vault', seeds: [word('vault'), seed('owner', publicKey)] },
-      { kind: 'pdaNode', name: 'numbered', seeds: [seed('index', num('u32'))] },
-      { kind: 'pdaNode', name: 'fixed', programId: OTHER, seeds: [word('fixed')] },
+      { kind: 'pdaNode', identifier: 'vault', seeds: [word('vault'), seed('owner', publicKey)] },
+      { kind: 'pdaNode', identifier: 'numbered', seeds: [seed('index', num('u32'))] },
+      { kind: 'pdaNode', identifier: 'fixed', programId: OTHER, seeds: [word('fixed')] },
     ],
     instructions: [
-      { kind: 'instructionNode', name: 'list',
+      { kind: 'instructionNode', identifier: 'list',
         accounts: [
           account('owner', { isSigner: true }),
           account('maybe', { isOptional: true }),
           account('vault', pdaDefault('vault', [['owner', from('accountValueNode', 'owner')]])),
           account('receiver', { defaultValue: from('accountValueNode', 'vault') }),
-          account('numbered', pdaDefault('numbered', [['index', { kind: 'numberValueNode', number: 7 }]])),
+          account('numbered', pdaDefault('numbered', [['index', { kind: 'integerValueNode', value: '7' }]])),
           account('fixed', pdaDefault('fixed')),
           account('elsewhere', pdaDefault('vault', [['owner', from('accountValueNode', 'owner')]], { programId: from('accountValueNode', 'receiver') })),
           account('unknown', pdaDefault('vault', [['owner', from('accountValueNode', 'maybe')]])),
         ],
-        arguments: [tag(1), arg('w', u8), arg('r', u8), arg('v0', text(u8)), arg('config', link('config')), arg('input', link('edgeInstruction')), arg('scale', num('f64'), { defaultValue: { kind: 'numberValueNode', number: 1 } })],
+        data: struct(tag(1), field('w', u8), field('r', u8), field('v0', text(u8)), field('config', link('config')), field('input', link('edgeInstruction')), field('scale', num('f64'), { defaultValue: { kind: 'floatValueNode', value: '1' } })),
       },
     ],
   },
-  additionalPrograms: [{ kind: 'programNode', name: 'other', publicKey: OTHER, version: '0.0.0', pdas: [{ kind: 'pdaNode', name: 'vault', seeds: [word('vault'), seed('owner', publicKey)] }] }],
+  additionalPrograms: [{ kind: 'programNode', identifier: 'other', publicKey: OTHER, version: '0.0.0', pdas: [{ kind: 'pdaNode', identifier: 'vault', seeds: [word('vault'), seed('owner', publicKey)] }] }],
 };
 
 const { packageName, runtimePackage } = { packageName: pkg, runtimePackage: 'codama.generated.programs.runtime' };

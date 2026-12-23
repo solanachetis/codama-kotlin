@@ -7,17 +7,17 @@ import { createFromRoot } from 'codama';
 import * as lib from "../dist/index.js";
 import { getRenderMapVisitor, renderVisitor } from '../dist/index.js';
 
-const u8 = { kind: 'numberTypeNode', format: 'u8', endian: 'le' };
-const link = (name) => ({ kind: 'definedTypeLinkNode', name });
-const field = (name, type, rest = {}) => ({ kind: 'structFieldTypeNode', name, type, ...rest });
+const u8 = { kind: 'integerTypeNode', format: 'u8', endian: 'le' };
+const link = (identifier) => ({ kind: 'definedTypeLinkNode', identifier });
+const field = (identifier, type, rest = {}) => ({ kind: 'structFieldTypeNode', identifier, type, ...rest });
 const struct = (...fields) => ({ kind: 'structTypeNode', fields });
-const defined = (name, type) => ({ kind: 'definedTypeNode', name, type });
-const account = (name, rest = {}) => ({ kind: 'instructionAccountNode', name, isWritable: false, isSigner: false, ...rest });
+const defined = (identifier, type) => ({ kind: 'definedTypeNode', identifier, type });
+const account = (identifier, rest = {}) => ({ kind: 'instructionAccountNode', identifier, isWritable: false, isSigner: false, ...rest });
 
-/** Codama 1.x leaves empty lists out of the JSON, so this root only has what a test gives it. */
+/** Codama leaves empty lists out of the JSON, so this root only has what a test gives it. */
 const root = (program) => ({
-  kind: 'rootNode', standard: 'codama', version: '1.8.0',
-  program: { kind: 'programNode', name: 'demo', publicKey: '11111111111111111111111111111111', version: '0.1.0', ...program },
+  kind: 'rootNode', standard: 'codama', version: '2.0.0',
+  program: { kind: 'programNode', identifier: 'demo', publicKey: '11111111111111111111111111111111', version: '0.1.0', ...program },
 });
 const render = (program) => createFromRoot(root(program)).accept(getRenderMapVisitor({ packageName: 'demo' }));
 const file = (files, name) => {
@@ -31,14 +31,14 @@ const inTempDir = (run) => {
 };
 
 describe('real-world IDLs', () => {
-  it('accepts instructions without accounts or arguments keys', () => {
-    assert.match(file(render({ instructions: [{ kind: 'instructionNode', name: 'ping' }] }), 'Ping.kt'), /emptyList\(\)/);
+  it('accepts instructions without accounts or data', () => {
+    assert.match(file(render({ instructions: [{ kind: 'instructionNode', identifier: 'ping' }] }), 'Ping.kt'), /emptyList\(\)/);
   });
 
   it('makes an account required when its default has no Kotlin equivalent', () => {
-    const files = render({ instructions: [{ kind: 'instructionNode', name: 'pay', accounts: [
+    const files = render({ instructions: [{ kind: 'instructionNode', identifier: 'pay', accounts: [
       account('payer', { isSigner: true, defaultValue: { kind: 'payerValueNode' } }),
-      account('owner', { defaultValue: { kind: 'accountValueNode', name: 'payer' } }),
+      account('owner', { defaultValue: { kind: 'accountValueNode', identifier: 'payer' } }),
     ] }] });
     const code = file(files, 'Pay.kt');
     assert.match(code, /    payer: SolanaPublicKey,/);
@@ -46,8 +46,8 @@ describe('real-world IDLs', () => {
   });
 
   it('does not default an account to one declared after it', () => {
-    const code = file(render({ instructions: [{ kind: 'instructionNode', name: 'pay', accounts: [
-      account('first', { defaultValue: { kind: 'accountValueNode', name: 'second' } }),
+    const code = file(render({ instructions: [{ kind: 'instructionNode', identifier: 'pay', accounts: [
+      account('first', { defaultValue: { kind: 'accountValueNode', identifier: 'second' } }),
       account('second', { defaultValue: { kind: 'publicKeyValueNode', publicKey: '11111111111111111111111111111111' } }),
     ] }] }), 'Pay.kt');
     assert.match(code, /    first: SolanaPublicKey,/);
@@ -57,8 +57,8 @@ describe('real-world IDLs', () => {
     const files = render({ definedTypes: [
       defined('pair', { kind: 'tupleTypeNode', items: [u8, { kind: 'publicKeyTypeNode' }] }),
       defined('state', { kind: 'enumTypeNode', size: u8, variants: [
-        { kind: 'enumEmptyVariantTypeNode', name: 'empty' },
-        { kind: 'enumTupleVariantTypeNode', name: 'ready', tuple: { kind: 'tupleTypeNode', items: [link('pair')] } },
+        { kind: 'enumVariantTypeNode', identifier: 'empty' },
+        { kind: 'enumVariantTypeNode', identifier: 'ready', data: { kind: 'tupleTypeNode', items: [link('pair')] } },
       ] }),
     ] });
     assert.match(file(files, 'Pair.kt'), /val field0: UByte,\n    val field1: SolanaPublicKey,/);
@@ -77,12 +77,12 @@ describe('real-world IDLs', () => {
 });
 
 describe('never wrong bytes in silence', () => {
-  const be16 = { kind: 'numberTypeNode', format: 'u16', endian: 'be' };
+  const be16 = { kind: 'integerTypeNode', format: 'u16', endian: 'be' };
 
   it('honours big-endian prefixes and enum tags when reading and writing', () => {
     const files = render({ definedTypes: [
-      defined('plain', { kind: 'enumTypeNode', size: be16, variants: [{ kind: 'enumEmptyVariantTypeNode', name: 'a' }] }),
-      defined('rich', { kind: 'enumTypeNode', size: be16, variants: [{ kind: 'enumStructVariantTypeNode', name: 'a', struct: struct(field('x', u8)) }] }),
+      defined('plain', { kind: 'enumTypeNode', size: be16, variants: [{ kind: 'enumVariantTypeNode', identifier: 'a' }] }),
+      defined('rich', { kind: 'enumTypeNode', size: be16, variants: [{ kind: 'enumVariantTypeNode', identifier: 'a', data: struct(field('x', u8)) }] }),
       defined('holder', struct(
         field('list', { kind: 'arrayTypeNode', item: u8, count: { kind: 'prefixedCountNode', prefix: be16 } }),
         field('tag', link('plain')),
@@ -96,9 +96,10 @@ describe('never wrong bytes in silence', () => {
   });
 
   it('writes a constant PDA seed as its type says, or refuses it', () => {
-    const pda = (type, value) => render({ pdas: [{ kind: 'pdaNode', name: 'vault', seeds: [{ kind: 'constantPdaSeedNode', type, value }] }] });
-    const sized = (type, prefix) => ({ kind: 'sizePrefixTypeNode', type, prefix });
-    const fixed = (type, size) => ({ kind: 'fixedSizeTypeNode', type, size });
+    const pda = (type, value) => render({ pdas: [{ kind: 'pdaNode', identifier: 'vault', seeds: [{ kind: 'constantPdaSeedNode', type, value }] }] });
+    const transformed = (type, transform) => ({ ...type, transforms: [...(type.transforms ?? []), transform] });
+    const sized = (type, prefix) => transformed(type, { kind: 'sizePrefixTransformNode', prefix });
+    const fixed = (type, size) => transformed(type, { kind: 'fixedSizeTransformNode', size });
     const string = { kind: 'stringTypeNode', encoding: 'utf8' };
     const bytes = { kind: 'bytesTypeNode' };
     const word = { kind: 'stringValueNode', string: 'vault' };
@@ -112,31 +113,31 @@ describe('never wrong bytes in silence', () => {
     for (const size of [3, 5]) assert.throws(() => pda(fixed(bytes, size), four), /constant PDA seed fixedSizeTypeNode = bytesValueNode/);
     assert.throws(() => pda(sized(fixed(bytes, 5), u8), four), /constant PDA seed sizePrefixTypeNode = bytesValueNode/);
     assert.throws(() => pda(fixed(string, 32), word), /constant PDA seed fixedSizeTypeNode = stringValueNode/);
-    assert.throws(() => pda({ kind: 'sentinelTypeNode', type: bytes, sentinel: four }, four), /constant PDA seed sentinelTypeNode = bytesValueNode/);
+    assert.throws(() => pda(transformed(bytes, { kind: 'sentinelTransformNode', sentinel: four }), four), /sentinelTransformNode \(bytesTypeNode\)/);
     assert.throws(() => pda(u8, four), /constant PDA seed numberTypeNode = bytesValueNode/);
   });
 
   it('uses custom discriminators of enums with data, refuses them on plain enums', () => {
     const rich = file(render({ definedTypes: [defined('rich', { kind: 'enumTypeNode', size: u8, variants: [
-      { kind: 'enumEmptyVariantTypeNode', name: 'none', discriminator: 4 },
-      { kind: 'enumStructVariantTypeNode', name: 'some', discriminator: 9, struct: struct(field('x', u8)) },
+      { kind: 'enumVariantTypeNode', identifier: 'none', discriminator: 4 },
+      { kind: 'enumVariantTypeNode', identifier: 'some', discriminator: 9, data: struct(field('x', u8)) },
     ] })] }), 'Rich.kt');
     assert.match(rich, /w\.u8\(4u\)/);
     assert.match(rich, /9 -> Some/);
-    assert.throws(() => render({ definedTypes: [defined('plain', { kind: 'enumTypeNode', size: u8, variants: [{ kind: 'enumEmptyVariantTypeNode', name: 'a', discriminator: 5 }] })] }), /Unsupported Codama nodes:[^]*discriminator/);
+    assert.throws(() => render({ definedTypes: [defined('plain', { kind: 'enumTypeNode', size: u8, variants: [{ kind: 'enumVariantTypeNode', identifier: 'a', discriminator: 5 }] })] }), /Unsupported Codama nodes:[^]*discriminator/);
   });
 
   it('reports unknown linked types, clashing names and unusable constants instead of crashing', () => {
     assert.throws(() => render({ definedTypes: [defined('holder', struct(field('x', link('missing'))))] }), /Unsupported Codama nodes:[^]*missing/);
-    assert.throws(() => render({ instructions: [{ kind: 'instructionNode', name: 'go', accounts: [account('programId')] }] }), /Unsupported Codama nodes:[^]*programId/);
-    assert.throws(() => render({ instructions: [{ kind: 'instructionNode', name: 'go', arguments: [
-      { kind: 'instructionArgumentNode', name: 'x', type: u8, defaultValue: { kind: 'payerValueNode' }, defaultValueStrategy: 'omitted' },
-    ] }] }), /Unsupported Codama nodes:[^]*go\.x/);
+    assert.throws(() => render({ instructions: [{ kind: 'instructionNode', identifier: 'go', accounts: [account('programId')] }] }), /Unsupported Codama nodes:[^]*programId/);
+    assert.throws(() => render({ instructions: [{ kind: 'instructionNode', identifier: 'go', data: struct(
+      field('x', u8, { defaultValue: { kind: 'payerValueNode' }, defaultValueStrategy: 'omitted' }),
+    ) }] }), /Unsupported Codama nodes:[^]*go\.x/);
   });
 
   it('checks an omitted number field of an account by value', () => {
-    const code = file(render({ accounts: [{ kind: 'accountNode', name: 'table', data: struct(
-      field('kind', u8, { defaultValue: { kind: 'numberValueNode', number: 1 }, defaultValueStrategy: 'omitted' }),
+    const code = file(render({ accounts: [{ kind: 'accountNode', identifier: 'table', data: struct(
+      field('kind', u8, { defaultValue: { kind: 'integerValueNode', value: '1' }, defaultValueStrategy: 'omitted' }),
       field('x', u8),
     ) }] }), 'Table.kt');
     assert.match(code, /val KIND: UByte get\(\) = 1u/);
@@ -145,7 +146,7 @@ describe('never wrong bytes in silence', () => {
 
   it('escapes $ in strings and comment marks in docs', () => {
     const files = render({
-      errors: [{ kind: 'errorNode', name: 'tooPoor', code: 1, message: 'needs $amount "now"', docs: ['see /* here */'] }],
+      errors: [{ kind: 'errorNode', identifier: 'tooPoor', code: 1, message: 'needs $amount "now"', docs: 'see /* here */' }],
     });
     const code = file(files, 'DemoError.kt');
     assert.ok(code.includes('"needs \\$amount \\"now\\""'));
@@ -161,7 +162,7 @@ describe('writing to disk', () => {
       const mine = join(dir, 'com', 'app', 'MainActivity.kt');
       mkdirSync(join(dir, 'com', 'app'), { recursive: true });
       writeFileSync(mine, '// mine');
-      generate(dir, { instructions: [{ kind: 'instructionNode', name: 'old' }] });
+      generate(dir, { instructions: [{ kind: 'instructionNode', identifier: 'old' }] });
       assert.ok(existsSync(join(dir, 'com', 'app', 'instructions', 'Old.kt')));
       generate(dir);
       assert.ok(!existsSync(join(dir, 'com', 'app', 'instructions')));
@@ -187,9 +188,9 @@ describe('writing to disk', () => {
 
 describe('names and signers', () => {
   it('lets the caller say whether an account signs, even with extra signers', () => {
-    const code = file(render({ instructions: [{ kind: 'instructionNode', name: 'store',
+    const code = file(render({ instructions: [{ kind: 'instructionNode', identifier: 'store',
       accounts: [account('target', { isSigner: 'either' })],
-      remainingAccounts: [{ kind: 'instructionRemainingAccountsNode', isSigner: true, isOptional: true, value: { kind: 'argumentValueNode', name: 'signers' } }],
+      remainingAccounts: [{ kind: 'instructionRemainingAccountsNode', identifier: 'signers', isSigner: true, isOptional: true }],
     }] }), 'Store.kt');
     assert.match(code, /signers: List<SolanaPublicKey> = emptyList\(\),\n    targetIsSigner: Boolean = signers\.isEmpty\(\),/);
     assert.match(code, /AccountMeta\(target, isSigner = targetIsSigner,/);
@@ -199,7 +200,7 @@ describe('names and signers', () => {
     const files = render({ definedTypes: [
       defined('stake', struct(field('x', u8))),
       defined('state', { kind: 'enumTypeNode', size: u8, variants: [
-        { kind: 'enumStructVariantTypeNode', name: 'stake', struct: struct(field('value', link('stake'))) },
+        { kind: 'enumVariantTypeNode', identifier: 'stake', data: struct(field('value', link('stake'))) },
       ] }),
     ] });
     assert.match(file(files, 'State.kt'), /data class Stake\(val value: demo\.types\.Stake\)/);
@@ -208,11 +209,11 @@ describe('names and signers', () => {
 });
 
 describe('refused instead of guessed', () => {
-  const ix = (rest) => ({ instructions: [{ kind: 'instructionNode', name: 'go', ...rest }] });
+  const ix = (rest) => ({ instructions: [{ kind: 'instructionNode', identifier: 'go', ...rest }] });
   const refused = (program, reason) => assert.throws(() => render(program), new RegExp(`Unsupported Codama nodes:[^]*${reason}`));
 
   it('a list of extra accounts where only some sign', () => {
-    refused(ix({ remainingAccounts: [{ kind: 'instructionRemainingAccountsNode', isSigner: 'either', value: { kind: 'argumentValueNode', name: 'others' } }] }), 'may or may not sign');
+    refused(ix({ remainingAccounts: [{ kind: 'instructionRemainingAccountsNode', identifier: 'others', isSigner: 'either' }] }), 'may or may not sign');
   });
 
   it('an option inside an option', () => {
@@ -223,7 +224,6 @@ describe('refused instead of guessed', () => {
   it('a type that contains itself, and constants it cannot write', () => {
     refused({ definedTypes: [defined('loop', { kind: 'arrayTypeNode', item: link('loop'), count: { kind: 'prefixedCountNode', prefix: u8 } })] }, 'contains itself');
     refused({ definedTypes: [defined('holder', struct(field('x', u8, { defaultValue: { kind: 'payerValueNode' }, defaultValueStrategy: 'omitted' })))] }, 'constant payerValueNode');
-    refused(ix({ arguments: [{ kind: 'instructionArgumentNode', name: 'x', type: { ...u8, format: 'u64' }, defaultValue: { kind: 'numberValueNode', number: 2 ** 60 } }] }), 'too big to be exact');
   });
 
   it('names and addresses that are not names and addresses', () => {
@@ -250,7 +250,7 @@ describe('cleaning up', () => {
 
   it('recognizes its files after Git changed their line endings', () => {
     inTempDir((dir) => {
-      generate(dir, 'com.app', { instructions: [{ kind: 'instructionNode', name: 'old' }] });
+      generate(dir, 'com.app', { instructions: [{ kind: 'instructionNode', identifier: 'old' }] });
       const old = join(dir, 'com', 'app', 'instructions', 'Old.kt');
       writeFileSync(old, readFileSync(old, 'utf8').replaceAll('\n', '\r\n'));
       generate(dir, 'com.app');

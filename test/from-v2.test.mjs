@@ -1,7 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
-import { upgradeFromJson } from '@codama/upgrade';
+import { readFileSync } from 'node:fs';
 import { renderKotlinFiles } from '../dist/index.js';
 import { camelCase, fromV2 } from '../dist/fromV2.js';
 
@@ -33,28 +32,13 @@ const file = (files, name) => {
 const refused = (program, message) => assert.throws(() => render(program), message);
 const typeRefused = (type, message) => refused({ definedTypes: [defined('thing', struct(field('x', type)))] }, message);
 
-describe('Codama 2: same Kotlin as Codama 1', () => {
-  const idls = ['idl', 'idl/programs'].flatMap((dir) =>
-    readdirSync(dir).filter((name) => name.endsWith('.json')).map((name) => `${dir}/${name}`),
-  );
-  it('finds the IDLs of this repository', () => assert.ok(idls.length >= 11, `${idls.length} IDLs`));
-
-  for (const path of idls) {
-    it(path, () => {
-      const json = readFileSync(path, 'utf8');
-      const v2 = upgradeFromJson(json);
-      assert.match(v2.version, /^2\./);
-      const before = JSON.stringify(v2);
-      const expected = renderKotlinFiles(JSON.parse(json), { packageName: 'demo' });
-      const actual = renderKotlinFiles(v2, { packageName: 'demo' });
-      assert.deepEqual([...actual.files], [...expected.files]);
-      assert.deepEqual(actual.stats, expected.stats);
-      assert.equal(JSON.stringify(v2), before, 'the IDL given should not change');
-    });
-  }
-});
-
 describe('Codama 2: what the spec writes differently', () => {
+  it('leaves the IDL it is given as it was', () => {
+    const idl = JSON.parse(readFileSync('idl/token.json', 'utf8'));
+    renderKotlinFiles(idl, { packageName: 'demo' });
+    assert.deepEqual(idl, JSON.parse(readFileSync('idl/token.json', 'utf8')));
+  });
+
   it('uses the casing of Codama 2 for identifiers', () => {
     const names = { transfer_tokens: 'transferTokens', TransferTokens: 'transferTokens', getURL: 'getUrl', myNFTMint: 'myNftMint', token_2022: 'token2022', initializeAccount2: 'initializeAccount2' };
     for (const [identifier, expected] of Object.entries(names)) assert.equal(camelCase(identifier), expected);
@@ -246,8 +230,13 @@ describe('Codama 2: refused instead of guessed', () => {
     refused({ publicKey: undefined }, /program address without text/);
   });
 
-  it('versions after 2, with every problem listed at once', () => {
-    assert.throws(() => renderKotlinFiles(root({}, '3.0.0'), { packageName: 'demo' }), /Codama 3\.0\.0 IDLs are not supported/);
+  it('other versions of Codama', () => {
+    for (const version of ['3.0.0', '0.9.0', null]) {
+      assert.throws(() => renderKotlinFiles(root({}, version), { packageName: 'demo' }), /reads Codama 2 IDLs, not Codama (3\.0\.0|0\.9\.0|null)$/);
+    }
+  });
+
+  it('every problem at once', () => {
     assert.throws(() => fromV2(root({ definedTypes: [defined('t', { kind: 'oneTypeNode' }), defined('u', { kind: 'twoTypeNode' })] })), /oneTypeNode\n  twoTypeNode/);
   });
 });

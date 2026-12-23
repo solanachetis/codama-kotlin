@@ -7,10 +7,10 @@ function minimalRoot(overrides = {}) {
   return {
     kind: 'rootNode',
     standard: 'codama',
-    version: '1.0.0',
+    version: '2.0.0',
     program: {
       kind: 'programNode',
-      name: 'demoVault',
+      identifier: 'demoVault',
       publicKey: '11111111111111111111111111111111',
       version: '0.1.0',
       accounts: [],
@@ -30,12 +30,12 @@ describe('codama-kotlin visitor', () => {
       accounts: [
         {
           kind: 'accountNode',
-          name: 'poolState',
+          identifier: 'poolState',
           data: {
             kind: 'structTypeNode',
             fields: [
-              { kind: 'structFieldTypeNode', name: 'liquidity', type: { kind: 'numberTypeNode', format: 'u128', endian: 'le' } },
-              { kind: 'structFieldTypeNode', name: 'delta', type: { kind: 'numberTypeNode', format: 'i128', endian: 'be' } },
+              { kind: 'structFieldTypeNode', identifier: 'liquidity', type: { kind: 'integerTypeNode', format: 'u128', endian: 'le' } },
+              { kind: 'structFieldTypeNode', identifier: 'delta', type: { kind: 'integerTypeNode', format: 'i128', endian: 'be' } },
             ],
           },
         },
@@ -61,44 +61,47 @@ describe('codama-kotlin visitor', () => {
       pdas: [
         {
           kind: 'pdaNode',
-          name: 'vault',
+          identifier: 'vault',
           seeds: [
             { kind: 'constantPdaSeedNode', type: { kind: 'stringTypeNode', encoding: 'utf8' }, value: { kind: 'stringValueNode', string: 'vault' } },
-            { kind: 'variablePdaSeedNode', name: 'owner', type: { kind: 'publicKeyTypeNode' } },
+            { kind: 'variablePdaSeedNode', identifier: 'owner', type: { kind: 'publicKeyTypeNode' } },
           ],
         },
       ],
       instructions: [
         {
           kind: 'instructionNode',
-          name: 'deposit',
+          identifier: 'deposit',
           accounts: [
-            { kind: 'instructionAccountNode', name: 'owner', isWritable: true, isSigner: true, isOptional: false },
+            { kind: 'instructionAccountNode', identifier: 'owner', isWritable: true, isSigner: true, isOptional: false },
             {
               kind: 'instructionAccountNode',
-              name: 'vault',
+              identifier: 'vault',
               isWritable: true,
               isSigner: false,
               isOptional: false,
               defaultValue: {
                 kind: 'pdaValueNode',
-                pda: { kind: 'pdaLinkNode', name: 'vault' },
+                pda: { kind: 'pdaLinkNode', identifier: 'vault' },
                 seeds: [
-                  { kind: 'pdaSeedValueNode', name: 'owner', value: { kind: 'accountValueNode', name: 'owner' } },
+                  { kind: 'pdaSeedValueNode', identifier: 'owner', value: { kind: 'accountValueNode', identifier: 'owner' } },
                 ],
               },
             },
           ],
-          arguments: [
-            {
-              kind: 'instructionArgumentNode',
-              name: 'discriminator',
-              type: { kind: 'numberTypeNode', format: 'u8', endian: 'le' },
-              defaultValue: { kind: 'numberValueNode', number: 1 },
-              defaultValueStrategy: 'omitted',
-            },
-            { kind: 'instructionArgumentNode', name: 'amount', type: { kind: 'numberTypeNode', format: 'u64', endian: 'le' } },
-          ],
+          data: {
+            kind: 'structTypeNode',
+            fields: [
+              {
+                kind: 'structFieldTypeNode',
+                identifier: 'discriminator',
+                type: { kind: 'integerTypeNode', format: 'u8' },
+                defaultValue: { kind: 'integerValueNode', value: '1' },
+                defaultValueStrategy: 'omitted',
+              },
+              { kind: 'structFieldTypeNode', identifier: 'amount', type: { kind: 'integerTypeNode', format: 'u64' } },
+            ],
+          },
         },
       ],
     });
@@ -147,7 +150,7 @@ describe('codama-kotlin visitor', () => {
       definedTypes: [
         {
           kind: 'definedTypeNode',
-          name: 'weird',
+          identifier: 'weird',
           type: { kind: 'mapTypeNode' },
         },
       ],

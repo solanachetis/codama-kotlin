@@ -40,20 +40,27 @@ class FileMap extends Map<string, string> {
   }
 }
 
+function checkVersion(version: string): void {
+  const major = Number.parseInt(version, 10);
+  if (major === 2) return;
+  const advice = major === 1 ? '. Convert this one first: npx codama upgrade <idl.json>' : '';
+  throw new Error(`codama-kotlin reads Codama 2 IDLs, not Codama ${version}${advice}`);
+}
+
 /**
  * Pure renderer: turns a Codama `RootNode` into a map of relative Kotlin file paths -> contents.
- * Throws if the IDL contains any Codama node that is not yet supported (fail-fast).
+ * Throws if the IDL is not a Codama 2 one, or contains any node that is not yet supported (fail-fast).
  */
 export function renderKotlinFiles(root: RootNode, options: RenderKotlinOptions): RenderResult {
   if (!root || root.kind !== 'rootNode') {
     throw new Error('Expected a Codama rootNode');
   }
 
+  checkVersion(root.version);
+
   checkPackage(options.packageName);
   if (options.runtimePackage) checkPackage(options.runtimePackage);
-  const major = Number.parseInt(root.version, 10);
-  if (major > 2) throw new Error(`Codama ${root.version} IDLs are not supported: codama-kotlin reads 1.x and 2.x`);
-  const ctx = new RenderContext(normalizeRoot(major === 2 ? fromV2(root) : root), options);
+  const ctx = new RenderContext(normalizeRoot(fromV2(root)), options);
   checkNames(ctx);
   const files = new FileMap(ctx.unsupported);
   const relPath = (sub: string, file: string, pkg = ctx.basePackage): string =>
@@ -199,6 +206,13 @@ export function getRenderMapVisitor(options: RenderKotlinOptions): Visitor<Map<s
   return rootNodeVisitor((root) => renderKotlinFiles(root, options).files);
 }
 
+/** Generates the client of a program and writes it to `outDir`. */
+export function writeKotlinFiles(root: RootNode, outDir: string, options: RenderKotlinOptions): RenderResult {
+  const result = renderKotlinFiles(root, options);
+  writeGenerated(outDir, options.packageName, result.programName, result.files, options.deleteFolderBeforeRendering ?? true);
+  return result;
+}
+
 /**
  * Official-style Codama visitor that generates a typed Kotlin client for `web3-solana`
  * and writes it to `outDir`.
@@ -212,9 +226,5 @@ export function getRenderMapVisitor(options: RenderKotlinOptions): Visitor<Map<s
  * ```
  */
 export function renderVisitor(outDir: string, options: RenderKotlinOptions): Visitor<RenderResult, 'rootNode'> {
-  return rootNodeVisitor((root) => {
-    const result = renderKotlinFiles(root, options);
-    writeGenerated(outDir, options.packageName, result.programName, result.files, options.deleteFolderBeforeRendering ?? true);
-    return result;
-  });
+  return rootNodeVisitor((root) => writeKotlinFiles(root, outDir, options));
 }

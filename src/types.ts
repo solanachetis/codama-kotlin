@@ -294,10 +294,6 @@ export function bytesHex(value: any): string | null {
 export function valueLiteral(ctx: RenderContext, value: any, type: any): string | null {
   switch (value.kind) {
     case 'numberValueNode':
-      // JSON numbers this big were already rounded when the IDL was read.
-      if (Number.isInteger(value.number) && !Number.isSafeInteger(value.number) && !/^f/.test(type.format)) {
-        ctx.unsupported.push(`number ${value.number}: too big to be exact`);
-      }
       return type.kind === 'numberTypeNode' ? num(ctx, type).lit(value.number) : null;
     case 'enumValueNode':
       return isPlainEnumLink(ctx, type) && !value.value ? `${ctx.typeName(type.name)}.${screaming(value.variant)}` : null;

@@ -1,81 +1,101 @@
 {
   "kind": "rootNode",
   "standard": "codama",
-  "version": "1.9.2",
+  "version": "2.0.0",
   "program": {
     "kind": "programNode",
-    "name": "stake",
+    "identifier": "stake",
     "publicKey": "Stake11111111111111111111111111111111111111",
     "version": "5.1.1",
+    "accounts": [
+      {
+        "kind": "accountNode",
+        "identifier": "stakeStateAccount",
+        "data": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "identifier": "state",
+              "type": {
+                "kind": "definedTypeLinkNode",
+                "identifier": "stakeStateV2"
+              }
+            }
+          ]
+        }
+      }
+    ],
     "instructions": [
       {
         "kind": "instructionNode",
-        "name": "initialize",
+        "identifier": "initialize",
         "optionalAccountStrategy": "omitted",
         "accounts": [
           {
             "kind": "instructionAccountNode",
-            "name": "stake",
+            "identifier": "stake",
             "isWritable": true,
             "isSigner": false,
             "isOptional": false,
-            "docs": [
-              "Uninitialized stake account"
-            ],
+            "docs": "Uninitialized stake account",
             "display": {
               "kind": "instructionAccountDisplayNode",
               "label": "Stake Account"
             }
           }
         ],
-        "arguments": [
-          {
-            "kind": "instructionArgumentNode",
-            "name": "discriminator",
-            "defaultValueStrategy": "omitted",
-            "type": {
-              "kind": "numberTypeNode",
-              "format": "u32",
-              "endian": "le"
+        "data": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "identifier": "discriminator",
+              "defaultValueStrategy": "omitted",
+              "type": {
+                "kind": "integerTypeNode",
+                "format": "u32",
+                "endian": "le"
+              },
+              "defaultValue": {
+                "kind": "integerValueNode",
+                "value": "0"
+              },
+              "display": {
+                "kind": "structFieldDisplayNode",
+                "skip": "always"
+              }
             },
-            "defaultValue": {
-              "kind": "numberValueNode",
-              "number": 0
+            {
+              "kind": "structFieldTypeNode",
+              "identifier": "arg0",
+              "type": {
+                "kind": "definedTypeLinkNode",
+                "identifier": "authorized"
+              },
+              "display": {
+                "kind": "structFieldDisplayNode",
+                "flatten": true
+              }
             },
-            "display": {
-              "kind": "structFieldDisplayNode",
-              "skip": "always"
+            {
+              "kind": "structFieldTypeNode",
+              "identifier": "arg1",
+              "type": {
+                "kind": "definedTypeLinkNode",
+                "identifier": "lockup"
+              },
+              "display": {
+                "kind": "structFieldDisplayNode",
+                "flatten": true
+              }
             }
-          },
-          {
-            "kind": "instructionArgumentNode",
-            "name": "arg0",
-            "type": {
-              "kind": "definedTypeLinkNode",
-              "name": "authorized"
-            },
-            "display": {
-              "kind": "structFieldDisplayNode",
-              "flatten": true
-            }
-          },
-          {
-            "kind": "instructionArgumentNode",
-            "name": "arg1",
-            "type": {
-              "kind": "definedTypeLinkNode",
-              "name": "lockup"
-            },
-            "display": {
-              "kind": "structFieldDisplayNode",
-              "flatten": true
-            }
-          }
-        ],
+          ]
+        },
         "discriminators": [
           {
             "kind": "fieldDiscriminatorNode",
-            "name": "discriminator",
+            "path": "discriminator",
             "offset": 0
           }
         ],
@@ -87,18 +107,16 @@
       },
       {
         "kind": "instructionNode",
-        "name": "authorize",
+        "identifier": "authorize",
         "optionalAccountStrategy": "omitted",
         "accounts": [
           {
             "kind": "instructionAccountNode",
-            "name": "stake",
+            "identifier": "stake",
             "isWritable": true,
             "isSigner": false,
             "isOptional": false,
-            "docs": [
-              "Stake account to be updated"
-            ],
+            "docs": "Stake account to be updated",
             "display": {
               "kind": "instructionAccountDisplayNode",
               "label": "Stake Account"
@@ -106,72 +124,71 @@
           },
           {
             "kind": "instructionAccountNode",
-            "name": "authority",
+            "identifier": "authority",
             "isWritable": false,
             "isSigner": true,
             "isOptional": false,
-            "docs": [
-              "The stake or withdraw authority"
-            ]
+            "docs": "The stake or withdraw authority"
           },
           {
             "kind": "instructionAccountNode",
-            "name": "lockupAuthority",
+            "identifier": "lockupAuthority",
             "isWritable": false,
             "isSigner": true,
             "isOptional": true,
-            "docs": [
-              "Lockup authority, if updating `StakeAuthorize::Withdrawer` before lockup expiration"
-            ]
+            "docs": "Lockup authority, if updating `StakeAuthorize::Withdrawer` before lockup expiration"
           }
         ],
-        "arguments": [
-          {
-            "kind": "instructionArgumentNode",
-            "name": "discriminator",
-            "defaultValueStrategy": "omitted",
-            "type": {
-              "kind": "numberTypeNode",
-              "format": "u32",
-              "endian": "le"
+        "data": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "identifier": "discriminator",
+              "defaultValueStrategy": "omitted",
+              "type": {
+                "kind": "integerTypeNode",
+                "format": "u32",
+                "endian": "le"
+              },
+              "defaultValue": {
+                "kind": "integerValueNode",
+                "value": "1"
+              },
+              "display": {
+                "kind": "structFieldDisplayNode",
+                "skip": "always"
+              }
             },
-            "defaultValue": {
-              "kind": "numberValueNode",
-              "number": 1
+            {
+              "kind": "structFieldTypeNode",
+              "identifier": "arg0",
+              "type": {
+                "kind": "publicKeyTypeNode"
+              },
+              "display": {
+                "kind": "structFieldDisplayNode",
+                "label": "New Authority"
+              }
             },
-            "display": {
-              "kind": "structFieldDisplayNode",
-              "skip": "always"
+            {
+              "kind": "structFieldTypeNode",
+              "identifier": "arg1",
+              "type": {
+                "kind": "definedTypeLinkNode",
+                "identifier": "stakeAuthorize"
+              },
+              "display": {
+                "kind": "structFieldDisplayNode",
+                "label": "Authority Type"
+              }
             }
-          },
-          {
-            "kind": "instructionArgumentNode",
-            "name": "arg0",
-            "type": {
-              "kind": "publicKeyTypeNode"
-            },
-            "display": {
-              "kind": "structFieldDisplayNode",
-              "label": "New Authority"
-            }
-          },
-          {
-            "kind": "instructionArgumentNode",
-            "name": "arg1",
-            "type": {
-              "kind": "definedTypeLinkNode",
-              "name": "stakeAuthorize"
-            },
-            "display": {
-              "kind": "structFieldDisplayNode",
-              "label": "Authority Type"
-            }
-          }
-        ],
+          ]
+        },
         "discriminators": [
           {
             "kind": "fieldDiscriminatorNode",
-            "name": "discriminator",
+            "path": "discriminator",
             "offset": 0
           }
         ],
@@ -183,18 +200,16 @@
       },
       {
         "kind": "instructionNode",
-        "name": "delegateStake",
+        "identifier": "delegateStake",
         "optionalAccountStrategy": "omitted",
         "accounts": [
           {
             "kind": "instructionAccountNode",
-            "name": "stake",
+            "identifier": "stake",
             "isWritable": true,
             "isSigner": false,
             "isOptional": false,
-            "docs": [
-              "Initialized stake account to be delegated"
-            ],
+            "docs": "Initialized stake account to be delegated",
             "display": {
               "kind": "instructionAccountDisplayNode",
               "label": "Stake Account"
@@ -202,13 +217,11 @@
           },
           {
             "kind": "instructionAccountNode",
-            "name": "vote",
+            "identifier": "vote",
             "isWritable": false,
             "isSigner": false,
             "isOptional": false,
-            "docs": [
-              "Vote account to which this stake will be delegated"
-            ],
+            "docs": "Vote account to which this stake will be delegated",
             "display": {
               "kind": "instructionAccountDisplayNode",
               "label": "Vote Account"
@@ -216,39 +229,40 @@
           },
           {
             "kind": "instructionAccountNode",
-            "name": "stakeAuthority",
+            "identifier": "stakeAuthority",
             "isWritable": false,
             "isSigner": true,
             "isOptional": false,
-            "docs": [
-              "Stake authority"
-            ]
+            "docs": "Stake authority"
           }
         ],
-        "arguments": [
-          {
-            "kind": "instructionArgumentNode",
-            "name": "discriminator",
-            "defaultValueStrategy": "omitted",
-            "type": {
-              "kind": "numberTypeNode",
-              "format": "u32",
-              "endian": "le"
-            },
-            "defaultValue": {
-              "kind": "numberValueNode",
-              "number": 2
-            },
-            "display": {
-              "kind": "structFieldDisplayNode",
-              "skip": "always"
+        "data": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "identifier": "discriminator",
+              "defaultValueStrategy": "omitted",
+              "type": {
+                "kind": "integerTypeNode",
+                "format": "u32",
+                "endian": "le"
+              },
+              "defaultValue": {
+                "kind": "integerValueNode",
+                "value": "2"
+              },
+              "display": {
+                "kind": "structFieldDisplayNode",
+                "skip": "always"
+              }
             }
-          }
-        ],
+          ]
+        },
         "discriminators": [
           {
             "kind": "fieldDiscriminatorNode",
-            "name": "discriminator",
+            "path": "discriminator",
             "offset": 0
           }
         ],
@@ -260,18 +274,16 @@
       },
       {
         "kind": "instructionNode",
-        "name": "split",
+        "identifier": "split",
         "optionalAccountStrategy": "omitted",
         "accounts": [
           {
             "kind": "instructionAccountNode",
-            "name": "stake",
+            "identifier": "stake",
             "isWritable": true,
             "isSigner": false,
             "isOptional": false,
-            "docs": [
-              "Stake account to be split; must be in the Initialized or Stake state"
-            ],
+            "docs": "Stake account to be split; must be in the Initialized or Stake state",
             "display": {
               "kind": "instructionAccountDisplayNode",
               "label": "Stake Account"
@@ -279,13 +291,11 @@
           },
           {
             "kind": "instructionAccountNode",
-            "name": "splitStake",
+            "identifier": "splitStake",
             "isWritable": true,
             "isSigner": false,
             "isOptional": false,
-            "docs": [
-              "Uninitialized stake account that will take the split-off amount"
-            ],
+            "docs": "Uninitialized stake account that will take the split-off amount",
             "display": {
               "kind": "instructionAccountDisplayNode",
               "label": "New Stake Account"
@@ -293,63 +303,64 @@
           },
           {
             "kind": "instructionAccountNode",
-            "name": "stakeAuthority",
+            "identifier": "stakeAuthority",
             "isWritable": false,
             "isSigner": true,
             "isOptional": false,
-            "docs": [
-              "Stake authority"
-            ]
+            "docs": "Stake authority"
           }
         ],
-        "arguments": [
-          {
-            "kind": "instructionArgumentNode",
-            "name": "discriminator",
-            "defaultValueStrategy": "omitted",
-            "type": {
-              "kind": "numberTypeNode",
-              "format": "u32",
-              "endian": "le"
-            },
-            "defaultValue": {
-              "kind": "numberValueNode",
-              "number": 3
-            },
-            "display": {
-              "kind": "structFieldDisplayNode",
-              "skip": "always"
-            }
-          },
-          {
-            "kind": "instructionArgumentNode",
-            "name": "args",
-            "type": {
-              "kind": "numberTypeNode",
-              "format": "u64",
-              "endian": "le",
+        "data": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "identifier": "discriminator",
+              "defaultValueStrategy": "omitted",
+              "type": {
+                "kind": "integerTypeNode",
+                "format": "u32",
+                "endian": "le"
+              },
+              "defaultValue": {
+                "kind": "integerValueNode",
+                "value": "3"
+              },
               "display": {
-                "kind": "amountNumberDisplayNode",
-                "decimals": {
-                  "kind": "numberValueNode",
-                  "number": 9
-                },
-                "unit": {
-                  "kind": "stringValueNode",
-                  "string": "SOL"
-                }
+                "kind": "structFieldDisplayNode",
+                "skip": "always"
               }
             },
-            "display": {
-              "kind": "structFieldDisplayNode",
-              "label": "Amount"
+            {
+              "kind": "structFieldTypeNode",
+              "identifier": "args",
+              "type": {
+                "kind": "integerTypeNode",
+                "format": "u64",
+                "endian": "le",
+                "display": {
+                  "kind": "amountNumberDisplayNode",
+                  "decimals": {
+                    "kind": "integerValueNode",
+                    "value": "9"
+                  },
+                  "unit": {
+                    "kind": "stringValueNode",
+                    "string": "SOL"
+                  }
+                }
+              },
+              "display": {
+                "kind": "structFieldDisplayNode",
+                "label": "Amount"
+              }
             }
-          }
-        ],
+          ]
+        },
         "discriminators": [
           {
             "kind": "fieldDiscriminatorNode",
-            "name": "discriminator",
+            "path": "discriminator",
             "offset": 0
           }
         ],
@@ -361,18 +372,16 @@
       },
       {
         "kind": "instructionNode",
-        "name": "withdraw",
+        "identifier": "withdraw",
         "optionalAccountStrategy": "omitted",
         "accounts": [
           {
             "kind": "instructionAccountNode",
-            "name": "stake",
+            "identifier": "stake",
             "isWritable": true,
             "isSigner": false,
             "isOptional": false,
-            "docs": [
-              "Stake account from which to withdraw"
-            ],
+            "docs": "Stake account from which to withdraw",
             "display": {
               "kind": "instructionAccountDisplayNode",
               "label": "Stake Account"
@@ -380,83 +389,80 @@
           },
           {
             "kind": "instructionAccountNode",
-            "name": "recipient",
+            "identifier": "recipient",
             "isWritable": true,
             "isSigner": false,
             "isOptional": false,
-            "docs": [
-              "Recipient account"
-            ]
+            "docs": "Recipient account"
           },
           {
             "kind": "instructionAccountNode",
-            "name": "withdrawAuthority",
+            "identifier": "withdrawAuthority",
             "isWritable": false,
             "isSigner": true,
             "isOptional": false,
-            "docs": [
-              "Withdraw authority"
-            ]
+            "docs": "Withdraw authority"
           },
           {
             "kind": "instructionAccountNode",
-            "name": "lockupAuthority",
+            "identifier": "lockupAuthority",
             "isWritable": false,
             "isSigner": true,
             "isOptional": true,
-            "docs": [
-              "Lockup authority, if before lockup expiration"
-            ]
+            "docs": "Lockup authority, if before lockup expiration"
           }
         ],
-        "arguments": [
-          {
-            "kind": "instructionArgumentNode",
-            "name": "discriminator",
-            "defaultValueStrategy": "omitted",
-            "type": {
-              "kind": "numberTypeNode",
-              "format": "u32",
-              "endian": "le"
-            },
-            "defaultValue": {
-              "kind": "numberValueNode",
-              "number": 4
-            },
-            "display": {
-              "kind": "structFieldDisplayNode",
-              "skip": "always"
-            }
-          },
-          {
-            "kind": "instructionArgumentNode",
-            "name": "args",
-            "type": {
-              "kind": "numberTypeNode",
-              "format": "u64",
-              "endian": "le",
+        "data": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "identifier": "discriminator",
+              "defaultValueStrategy": "omitted",
+              "type": {
+                "kind": "integerTypeNode",
+                "format": "u32",
+                "endian": "le"
+              },
+              "defaultValue": {
+                "kind": "integerValueNode",
+                "value": "4"
+              },
               "display": {
-                "kind": "amountNumberDisplayNode",
-                "decimals": {
-                  "kind": "numberValueNode",
-                  "number": 9
-                },
-                "unit": {
-                  "kind": "stringValueNode",
-                  "string": "SOL"
-                }
+                "kind": "structFieldDisplayNode",
+                "skip": "always"
               }
             },
-            "display": {
-              "kind": "structFieldDisplayNode",
-              "label": "Amount"
+            {
+              "kind": "structFieldTypeNode",
+              "identifier": "args",
+              "type": {
+                "kind": "integerTypeNode",
+                "format": "u64",
+                "endian": "le",
+                "display": {
+                  "kind": "amountNumberDisplayNode",
+                  "decimals": {
+                    "kind": "integerValueNode",
+                    "value": "9"
+                  },
+                  "unit": {
+                    "kind": "stringValueNode",
+                    "string": "SOL"
+                  }
+                }
+              },
+              "display": {
+                "kind": "structFieldDisplayNode",
+                "label": "Amount"
+              }
             }
-          }
-        ],
+          ]
+        },
         "discriminators": [
           {
             "kind": "fieldDiscriminatorNode",
-            "name": "discriminator",
+            "path": "discriminator",
             "offset": 0
           }
         ],
@@ -468,18 +474,16 @@
       },
       {
         "kind": "instructionNode",
-        "name": "deactivate",
+        "identifier": "deactivate",
         "optionalAccountStrategy": "omitted",
         "accounts": [
           {
             "kind": "instructionAccountNode",
-            "name": "stake",
+            "identifier": "stake",
             "isWritable": true,
             "isSigner": false,
             "isOptional": false,
-            "docs": [
-              "Delegated stake account to be deactivated"
-            ],
+            "docs": "Delegated stake account to be deactivated",
             "display": {
               "kind": "instructionAccountDisplayNode",
               "label": "Stake Account"
@@ -487,39 +491,40 @@
           },
           {
             "kind": "instructionAccountNode",
-            "name": "stakeAuthority",
+            "identifier": "stakeAuthority",
             "isWritable": false,
             "isSigner": true,
             "isOptional": false,
-            "docs": [
-              "Stake authority"
-            ]
+            "docs": "Stake authority"
           }
         ],
-        "arguments": [
-          {
-            "kind": "instructionArgumentNode",
-            "name": "discriminator",
-            "defaultValueStrategy": "omitted",
-            "type": {
-              "kind": "numberTypeNode",
-              "format": "u32",
-              "endian": "le"
-            },
-            "defaultValue": {
-              "kind": "numberValueNode",
-              "number": 5
-            },
-            "display": {
-              "kind": "structFieldDisplayNode",
-              "skip": "always"
+        "data": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "identifier": "discriminator",
+              "defaultValueStrategy": "omitted",
+              "type": {
+                "kind": "integerTypeNode",
+                "format": "u32",
+                "endian": "le"
+              },
+              "defaultValue": {
+                "kind": "integerValueNode",
+                "value": "5"
+              },
+              "display": {
+                "kind": "structFieldDisplayNode",
+                "skip": "always"
+              }
             }
-          }
-        ],
+          ]
+        },
         "discriminators": [
           {
             "kind": "fieldDiscriminatorNode",
-            "name": "discriminator",
+            "path": "discriminator",
             "offset": 0
           }
         ],
@@ -531,18 +536,16 @@
       },
       {
         "kind": "instructionNode",
-        "name": "setLockup",
+        "identifier": "setLockup",
         "optionalAccountStrategy": "omitted",
         "accounts": [
           {
             "kind": "instructionAccountNode",
-            "name": "stake",
+            "identifier": "stake",
             "isWritable": true,
             "isSigner": false,
             "isOptional": false,
-            "docs": [
-              "Initialized stake account"
-            ],
+            "docs": "Initialized stake account",
             "display": {
               "kind": "instructionAccountDisplayNode",
               "label": "Stake Account"
@@ -550,97 +553,98 @@
           },
           {
             "kind": "instructionAccountNode",
-            "name": "authority",
+            "identifier": "authority",
             "isWritable": false,
             "isSigner": true,
             "isOptional": false,
-            "docs": [
-              "Lockup authority or withdraw authority"
-            ]
+            "docs": "Lockup authority or withdraw authority"
           }
         ],
-        "arguments": [
-          {
-            "kind": "instructionArgumentNode",
-            "name": "discriminator",
-            "defaultValueStrategy": "omitted",
-            "type": {
-              "kind": "numberTypeNode",
-              "format": "u32",
-              "endian": "le"
-            },
-            "defaultValue": {
-              "kind": "numberValueNode",
-              "number": 6
-            },
-            "display": {
-              "kind": "structFieldDisplayNode",
-              "skip": "always"
-            }
-          },
-          {
-            "kind": "instructionArgumentNode",
-            "name": "unixTimestamp",
-            "type": {
-              "kind": "optionTypeNode",
-              "fixed": false,
-              "item": {
-                "kind": "definedTypeLinkNode",
-                "name": "unixTimestamp"
-              },
-              "prefix": {
-                "kind": "numberTypeNode",
-                "format": "u8",
+        "data": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "identifier": "discriminator",
+              "defaultValueStrategy": "omitted",
+              "type": {
+                "kind": "integerTypeNode",
+                "format": "u32",
                 "endian": "le"
+              },
+              "defaultValue": {
+                "kind": "integerValueNode",
+                "value": "6"
+              },
+              "display": {
+                "kind": "structFieldDisplayNode",
+                "skip": "always"
               }
             },
-            "display": {
-              "kind": "structFieldDisplayNode",
-              "label": "Locked Until"
-            }
-          },
-          {
-            "kind": "instructionArgumentNode",
-            "name": "epoch",
-            "type": {
-              "kind": "optionTypeNode",
-              "fixed": false,
-              "item": {
-                "kind": "definedTypeLinkNode",
-                "name": "epoch"
+            {
+              "kind": "structFieldTypeNode",
+              "identifier": "unixTimestamp",
+              "type": {
+                "kind": "optionTypeNode",
+                "fixed": false,
+                "item": {
+                  "kind": "definedTypeLinkNode",
+                  "identifier": "unixTimestamp"
+                },
+                "prefix": {
+                  "kind": "integerTypeNode",
+                  "format": "u8",
+                  "endian": "le"
+                }
               },
-              "prefix": {
-                "kind": "numberTypeNode",
-                "format": "u8",
-                "endian": "le"
+              "display": {
+                "kind": "structFieldDisplayNode",
+                "label": "Locked Until"
               }
             },
-            "display": {
-              "kind": "structFieldDisplayNode",
-              "label": "Locked Until Epoch"
-            }
-          },
-          {
-            "kind": "instructionArgumentNode",
-            "name": "custodian",
-            "type": {
-              "kind": "optionTypeNode",
-              "fixed": false,
-              "item": {
-                "kind": "publicKeyTypeNode"
+            {
+              "kind": "structFieldTypeNode",
+              "identifier": "epoch",
+              "type": {
+                "kind": "optionTypeNode",
+                "fixed": false,
+                "item": {
+                  "kind": "definedTypeLinkNode",
+                  "identifier": "epoch"
+                },
+                "prefix": {
+                  "kind": "integerTypeNode",
+                  "format": "u8",
+                  "endian": "le"
+                }
               },
-              "prefix": {
-                "kind": "numberTypeNode",
-                "format": "u8",
-                "endian": "le"
+              "display": {
+                "kind": "structFieldDisplayNode",
+                "label": "Locked Until Epoch"
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "identifier": "custodian",
+              "type": {
+                "kind": "optionTypeNode",
+                "fixed": false,
+                "item": {
+                  "kind": "publicKeyTypeNode"
+                },
+                "prefix": {
+                  "kind": "integerTypeNode",
+                  "format": "u8",
+                  "endian": "le"
+                }
               }
             }
-          }
-        ],
+          ]
+        },
         "discriminators": [
           {
             "kind": "fieldDiscriminatorNode",
-            "name": "discriminator",
+            "path": "discriminator",
             "offset": 0
           }
         ],
@@ -652,18 +656,16 @@
       },
       {
         "kind": "instructionNode",
-        "name": "merge",
+        "identifier": "merge",
         "optionalAccountStrategy": "omitted",
         "accounts": [
           {
             "kind": "instructionAccountNode",
-            "name": "destinationStake",
+            "identifier": "destinationStake",
             "isWritable": true,
             "isSigner": false,
             "isOptional": false,
-            "docs": [
-              "Destination stake account for the merge"
-            ],
+            "docs": "Destination stake account for the merge",
             "display": {
               "kind": "instructionAccountDisplayNode",
               "label": "To"
@@ -671,13 +673,11 @@
           },
           {
             "kind": "instructionAccountNode",
-            "name": "sourceStake",
+            "identifier": "sourceStake",
             "isWritable": true,
             "isSigner": false,
             "isOptional": false,
-            "docs": [
-              "Source stake account for to merge.  This account will be drained"
-            ],
+            "docs": "Source stake account for to merge.  This account will be drained",
             "display": {
               "kind": "instructionAccountDisplayNode",
               "label": "From"
@@ -685,39 +685,40 @@
           },
           {
             "kind": "instructionAccountNode",
-            "name": "stakeAuthority",
+            "identifier": "stakeAuthority",
             "isWritable": false,
             "isSigner": true,
             "isOptional": false,
-            "docs": [
-              "Stake authority"
-            ]
+            "docs": "Stake authority"
           }
         ],
-        "arguments": [
-          {
-            "kind": "instructionArgumentNode",
-            "name": "discriminator",
-            "defaultValueStrategy": "omitted",
-            "type": {
-              "kind": "numberTypeNode",
-              "format": "u32",
-              "endian": "le"
-            },
-            "defaultValue": {
-              "kind": "numberValueNode",
-              "number": 7
-            },
-            "display": {
-              "kind": "structFieldDisplayNode",
-              "skip": "always"
+        "data": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "identifier": "discriminator",
+              "defaultValueStrategy": "omitted",
+              "type": {
+                "kind": "integerTypeNode",
+                "format": "u32",
+                "endian": "le"
+              },
+              "defaultValue": {
+                "kind": "integerValueNode",
+                "value": "7"
+              },
+              "display": {
+                "kind": "structFieldDisplayNode",
+                "skip": "always"
+              }
             }
-          }
-        ],
+          ]
+        },
         "discriminators": [
           {
             "kind": "fieldDiscriminatorNode",
-            "name": "discriminator",
+            "path": "discriminator",
             "offset": 0
           }
         ],
@@ -729,18 +730,16 @@
       },
       {
         "kind": "instructionNode",
-        "name": "authorizeWithSeed",
+        "identifier": "authorizeWithSeed",
         "optionalAccountStrategy": "omitted",
         "accounts": [
           {
             "kind": "instructionAccountNode",
-            "name": "stake",
+            "identifier": "stake",
             "isWritable": true,
             "isSigner": false,
             "isOptional": false,
-            "docs": [
-              "Stake account to be updated"
-            ],
+            "docs": "Stake account to be updated",
             "display": {
               "kind": "instructionAccountDisplayNode",
               "label": "Stake Account"
@@ -748,13 +747,11 @@
           },
           {
             "kind": "instructionAccountNode",
-            "name": "base",
+            "identifier": "base",
             "isWritable": false,
             "isSigner": true,
             "isOptional": false,
-            "docs": [
-              "Base key of stake or withdraw authority"
-            ],
+            "docs": "Base key of stake or withdraw authority",
             "display": {
               "kind": "instructionAccountDisplayNode",
               "label": "Base Key"
@@ -762,85 +759,88 @@
           },
           {
             "kind": "instructionAccountNode",
-            "name": "lockupAuthority",
+            "identifier": "lockupAuthority",
             "isWritable": false,
             "isSigner": true,
             "isOptional": true,
-            "docs": [
-              "Lockup authority, if updating `StakeAuthorize::Withdrawer` before lockup expiration"
-            ]
+            "docs": "Lockup authority, if updating `StakeAuthorize::Withdrawer` before lockup expiration"
           }
         ],
-        "arguments": [
-          {
-            "kind": "instructionArgumentNode",
-            "name": "discriminator",
-            "defaultValueStrategy": "omitted",
-            "type": {
-              "kind": "numberTypeNode",
-              "format": "u32",
-              "endian": "le"
+        "data": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "identifier": "discriminator",
+              "defaultValueStrategy": "omitted",
+              "type": {
+                "kind": "integerTypeNode",
+                "format": "u32",
+                "endian": "le"
+              },
+              "defaultValue": {
+                "kind": "integerValueNode",
+                "value": "8"
+              },
+              "display": {
+                "kind": "structFieldDisplayNode",
+                "skip": "always"
+              }
             },
-            "defaultValue": {
-              "kind": "numberValueNode",
-              "number": 8
+            {
+              "kind": "structFieldTypeNode",
+              "identifier": "newAuthorizedPubkey",
+              "type": {
+                "kind": "publicKeyTypeNode"
+              },
+              "display": {
+                "kind": "structFieldDisplayNode",
+                "label": "New Authority"
+              }
             },
-            "display": {
-              "kind": "structFieldDisplayNode",
-              "skip": "always"
-            }
-          },
-          {
-            "kind": "instructionArgumentNode",
-            "name": "newAuthorizedPubkey",
-            "type": {
-              "kind": "publicKeyTypeNode"
+            {
+              "kind": "structFieldTypeNode",
+              "identifier": "stakeAuthorize",
+              "type": {
+                "kind": "definedTypeLinkNode",
+                "identifier": "stakeAuthorize"
+              },
+              "display": {
+                "kind": "structFieldDisplayNode",
+                "label": "Authority Type"
+              }
             },
-            "display": {
-              "kind": "structFieldDisplayNode",
-              "label": "New Authority"
-            }
-          },
-          {
-            "kind": "instructionArgumentNode",
-            "name": "stakeAuthorize",
-            "type": {
-              "kind": "definedTypeLinkNode",
-              "name": "stakeAuthorize"
-            },
-            "display": {
-              "kind": "structFieldDisplayNode",
-              "label": "Authority Type"
-            }
-          },
-          {
-            "kind": "instructionArgumentNode",
-            "name": "authoritySeed",
-            "type": {
-              "kind": "sizePrefixTypeNode",
+            {
+              "kind": "structFieldTypeNode",
+              "identifier": "authoritySeed",
               "type": {
                 "kind": "stringTypeNode",
-                "encoding": "utf8"
-              },
-              "prefix": {
-                "kind": "numberTypeNode",
-                "format": "u64",
-                "endian": "le"
+                "encoding": "utf8",
+                "transforms": [
+                  {
+                    "kind": "sizePrefixTransformNode",
+                    "prefix": {
+                      "kind": "integerTypeNode",
+                      "format": "u64",
+                      "endian": "le"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "identifier": "authorityOwner",
+              "type": {
+                "kind": "publicKeyTypeNode"
               }
             }
-          },
-          {
-            "kind": "instructionArgumentNode",
-            "name": "authorityOwner",
-            "type": {
-              "kind": "publicKeyTypeNode"
-            }
-          }
-        ],
+          ]
+        },
         "discriminators": [
           {
             "kind": "fieldDiscriminatorNode",
-            "name": "discriminator",
+            "path": "discriminator",
             "offset": 0
           }
         ],
@@ -852,18 +852,16 @@
       },
       {
         "kind": "instructionNode",
-        "name": "initializeChecked",
+        "identifier": "initializeChecked",
         "optionalAccountStrategy": "omitted",
         "accounts": [
           {
             "kind": "instructionAccountNode",
-            "name": "stake",
+            "identifier": "stake",
             "isWritable": true,
             "isSigner": false,
             "isOptional": false,
-            "docs": [
-              "Uninitialized stake account"
-            ],
+            "docs": "Uninitialized stake account",
             "display": {
               "kind": "instructionAccountDisplayNode",
               "label": "Stake Account"
@@ -871,49 +869,48 @@
           },
           {
             "kind": "instructionAccountNode",
-            "name": "stakeAuthority",
+            "identifier": "stakeAuthority",
             "isWritable": false,
             "isSigner": false,
             "isOptional": false,
-            "docs": [
-              "The stake authority"
-            ]
+            "docs": "The stake authority"
           },
           {
             "kind": "instructionAccountNode",
-            "name": "withdrawAuthority",
+            "identifier": "withdrawAuthority",
             "isWritable": false,
             "isSigner": true,
             "isOptional": false,
-            "docs": [
-              "The withdraw authority"
-            ]
+            "docs": "The withdraw authority"
           }
         ],
-        "arguments": [
-          {
-            "kind": "instructionArgumentNode",
-            "name": "discriminator",
-            "defaultValueStrategy": "omitted",
-            "type": {
-              "kind": "numberTypeNode",
-              "format": "u32",
-              "endian": "le"
-            },
-            "defaultValue": {
-              "kind": "numberValueNode",
-              "number": 9
-            },
-            "display": {
-              "kind": "structFieldDisplayNode",
-              "skip": "always"
+        "data": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "identifier": "discriminator",
+              "defaultValueStrategy": "omitted",
+              "type": {
+                "kind": "integerTypeNode",
+                "format": "u32",
+                "endian": "le"
+              },
+              "defaultValue": {
+                "kind": "integerValueNode",
+                "value": "9"
+              },
+              "display": {
+                "kind": "structFieldDisplayNode",
+                "skip": "always"
+              }
             }
-          }
-        ],
+          ]
+        },
         "discriminators": [
           {
             "kind": "fieldDiscriminatorNode",
-            "name": "discriminator",
+            "path": "discriminator",
             "offset": 0
           }
         ],
@@ -925,18 +922,16 @@
       },
       {
         "kind": "instructionNode",
-        "name": "authorizeChecked",
+        "identifier": "authorizeChecked",
         "optionalAccountStrategy": "omitted",
         "accounts": [
           {
             "kind": "instructionAccountNode",
-            "name": "stake",
+            "identifier": "stake",
             "isWritable": true,
             "isSigner": false,
             "isOptional": false,
-            "docs": [
-              "Stake account to be updated"
-            ],
+            "docs": "Stake account to be updated",
             "display": {
               "kind": "instructionAccountDisplayNode",
               "label": "Stake Account"
@@ -944,71 +939,68 @@
           },
           {
             "kind": "instructionAccountNode",
-            "name": "authority",
+            "identifier": "authority",
             "isWritable": false,
             "isSigner": true,
             "isOptional": false,
-            "docs": [
-              "The stake or withdraw authority"
-            ]
+            "docs": "The stake or withdraw authority"
           },
           {
             "kind": "instructionAccountNode",
-            "name": "newAuthority",
+            "identifier": "newAuthority",
             "isWritable": false,
             "isSigner": true,
             "isOptional": false,
-            "docs": [
-              "The new stake or withdraw authority"
-            ]
+            "docs": "The new stake or withdraw authority"
           },
           {
             "kind": "instructionAccountNode",
-            "name": "lockupAuthority",
+            "identifier": "lockupAuthority",
             "isWritable": false,
             "isSigner": true,
             "isOptional": true,
-            "docs": [
-              "Lockup authority, if updating `StakeAuthorize::Withdrawer` before lockup expiration"
-            ]
+            "docs": "Lockup authority, if updating `StakeAuthorize::Withdrawer` before lockup expiration"
           }
         ],
-        "arguments": [
-          {
-            "kind": "instructionArgumentNode",
-            "name": "discriminator",
-            "defaultValueStrategy": "omitted",
-            "type": {
-              "kind": "numberTypeNode",
-              "format": "u32",
-              "endian": "le"
+        "data": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "identifier": "discriminator",
+              "defaultValueStrategy": "omitted",
+              "type": {
+                "kind": "integerTypeNode",
+                "format": "u32",
+                "endian": "le"
+              },
+              "defaultValue": {
+                "kind": "integerValueNode",
+                "value": "10"
+              },
+              "display": {
+                "kind": "structFieldDisplayNode",
+                "skip": "always"
+              }
             },
-            "defaultValue": {
-              "kind": "numberValueNode",
-              "number": 10
-            },
-            "display": {
-              "kind": "structFieldDisplayNode",
-              "skip": "always"
+            {
+              "kind": "structFieldTypeNode",
+              "identifier": "stakeAuthorize",
+              "type": {
+                "kind": "definedTypeLinkNode",
+                "identifier": "stakeAuthorize"
+              },
+              "display": {
+                "kind": "structFieldDisplayNode",
+                "label": "Authority Type"
+              }
             }
-          },
-          {
-            "kind": "instructionArgumentNode",
-            "name": "stakeAuthorize",
-            "type": {
-              "kind": "definedTypeLinkNode",
-              "name": "stakeAuthorize"
-            },
-            "display": {
-              "kind": "structFieldDisplayNode",
-              "label": "Authority Type"
-            }
-          }
-        ],
+          ]
+        },
         "discriminators": [
           {
             "kind": "fieldDiscriminatorNode",
-            "name": "discriminator",
+            "path": "discriminator",
             "offset": 0
           }
         ],
@@ -1020,18 +1012,16 @@
       },
       {
         "kind": "instructionNode",
-        "name": "authorizeCheckedWithSeed",
+        "identifier": "authorizeCheckedWithSeed",
         "optionalAccountStrategy": "omitted",
         "accounts": [
           {
             "kind": "instructionAccountNode",
-            "name": "stake",
+            "identifier": "stake",
             "isWritable": true,
             "isSigner": false,
             "isOptional": false,
-            "docs": [
-              "Stake account to be updated"
-            ],
+            "docs": "Stake account to be updated",
             "display": {
               "kind": "instructionAccountDisplayNode",
               "label": "Stake Account"
@@ -1039,13 +1029,11 @@
           },
           {
             "kind": "instructionAccountNode",
-            "name": "base",
+            "identifier": "base",
             "isWritable": false,
             "isSigner": true,
             "isOptional": false,
-            "docs": [
-              "Base key of stake or withdraw authority"
-            ],
+            "docs": "Base key of stake or withdraw authority",
             "display": {
               "kind": "instructionAccountDisplayNode",
               "label": "Base Key"
@@ -1053,84 +1041,85 @@
           },
           {
             "kind": "instructionAccountNode",
-            "name": "newAuthority",
+            "identifier": "newAuthority",
             "isWritable": false,
             "isSigner": true,
             "isOptional": false,
-            "docs": [
-              "The new stake or withdraw authority"
-            ]
+            "docs": "The new stake or withdraw authority"
           },
           {
             "kind": "instructionAccountNode",
-            "name": "lockupAuthority",
+            "identifier": "lockupAuthority",
             "isWritable": false,
             "isSigner": true,
             "isOptional": true,
-            "docs": [
-              "Lockup authority, if updating `StakeAuthorize::Withdrawer` before lockup expiration"
-            ]
+            "docs": "Lockup authority, if updating `StakeAuthorize::Withdrawer` before lockup expiration"
           }
         ],
-        "arguments": [
-          {
-            "kind": "instructionArgumentNode",
-            "name": "discriminator",
-            "defaultValueStrategy": "omitted",
-            "type": {
-              "kind": "numberTypeNode",
-              "format": "u32",
-              "endian": "le"
+        "data": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "identifier": "discriminator",
+              "defaultValueStrategy": "omitted",
+              "type": {
+                "kind": "integerTypeNode",
+                "format": "u32",
+                "endian": "le"
+              },
+              "defaultValue": {
+                "kind": "integerValueNode",
+                "value": "11"
+              },
+              "display": {
+                "kind": "structFieldDisplayNode",
+                "skip": "always"
+              }
             },
-            "defaultValue": {
-              "kind": "numberValueNode",
-              "number": 11
+            {
+              "kind": "structFieldTypeNode",
+              "identifier": "stakeAuthorize",
+              "type": {
+                "kind": "definedTypeLinkNode",
+                "identifier": "stakeAuthorize"
+              },
+              "display": {
+                "kind": "structFieldDisplayNode",
+                "label": "Authority Type"
+              }
             },
-            "display": {
-              "kind": "structFieldDisplayNode",
-              "skip": "always"
-            }
-          },
-          {
-            "kind": "instructionArgumentNode",
-            "name": "stakeAuthorize",
-            "type": {
-              "kind": "definedTypeLinkNode",
-              "name": "stakeAuthorize"
-            },
-            "display": {
-              "kind": "structFieldDisplayNode",
-              "label": "Authority Type"
-            }
-          },
-          {
-            "kind": "instructionArgumentNode",
-            "name": "authoritySeed",
-            "type": {
-              "kind": "sizePrefixTypeNode",
+            {
+              "kind": "structFieldTypeNode",
+              "identifier": "authoritySeed",
               "type": {
                 "kind": "stringTypeNode",
-                "encoding": "utf8"
-              },
-              "prefix": {
-                "kind": "numberTypeNode",
-                "format": "u64",
-                "endian": "le"
+                "encoding": "utf8",
+                "transforms": [
+                  {
+                    "kind": "sizePrefixTransformNode",
+                    "prefix": {
+                      "kind": "integerTypeNode",
+                      "format": "u64",
+                      "endian": "le"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "kind": "structFieldTypeNode",
+              "identifier": "authorityOwner",
+              "type": {
+                "kind": "publicKeyTypeNode"
               }
             }
-          },
-          {
-            "kind": "instructionArgumentNode",
-            "name": "authorityOwner",
-            "type": {
-              "kind": "publicKeyTypeNode"
-            }
-          }
-        ],
+          ]
+        },
         "discriminators": [
           {
             "kind": "fieldDiscriminatorNode",
-            "name": "discriminator",
+            "path": "discriminator",
             "offset": 0
           }
         ],
@@ -1142,18 +1131,16 @@
       },
       {
         "kind": "instructionNode",
-        "name": "setLockupChecked",
+        "identifier": "setLockupChecked",
         "optionalAccountStrategy": "omitted",
         "accounts": [
           {
             "kind": "instructionAccountNode",
-            "name": "stake",
+            "identifier": "stake",
             "isWritable": true,
             "isSigner": false,
             "isOptional": false,
-            "docs": [
-              "Initialized stake account"
-            ],
+            "docs": "Initialized stake account",
             "display": {
               "kind": "instructionAccountDisplayNode",
               "label": "Stake Account"
@@ -1161,91 +1148,90 @@
           },
           {
             "kind": "instructionAccountNode",
-            "name": "authority",
+            "identifier": "authority",
             "isWritable": false,
             "isSigner": true,
             "isOptional": false,
-            "docs": [
-              "Lockup authority or withdraw authority"
-            ]
+            "docs": "Lockup authority or withdraw authority"
           },
           {
             "kind": "instructionAccountNode",
-            "name": "newAuthority",
+            "identifier": "newAuthority",
             "isWritable": false,
             "isSigner": true,
             "isOptional": true,
-            "docs": [
-              "New lockup authority"
-            ]
+            "docs": "New lockup authority"
           }
         ],
-        "arguments": [
-          {
-            "kind": "instructionArgumentNode",
-            "name": "discriminator",
-            "defaultValueStrategy": "omitted",
-            "type": {
-              "kind": "numberTypeNode",
-              "format": "u32",
-              "endian": "le"
-            },
-            "defaultValue": {
-              "kind": "numberValueNode",
-              "number": 12
-            },
-            "display": {
-              "kind": "structFieldDisplayNode",
-              "skip": "always"
-            }
-          },
-          {
-            "kind": "instructionArgumentNode",
-            "name": "unixTimestamp",
-            "type": {
-              "kind": "optionTypeNode",
-              "fixed": false,
-              "item": {
-                "kind": "definedTypeLinkNode",
-                "name": "unixTimestamp"
-              },
-              "prefix": {
-                "kind": "numberTypeNode",
-                "format": "u8",
+        "data": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "identifier": "discriminator",
+              "defaultValueStrategy": "omitted",
+              "type": {
+                "kind": "integerTypeNode",
+                "format": "u32",
                 "endian": "le"
+              },
+              "defaultValue": {
+                "kind": "integerValueNode",
+                "value": "12"
+              },
+              "display": {
+                "kind": "structFieldDisplayNode",
+                "skip": "always"
               }
             },
-            "display": {
-              "kind": "structFieldDisplayNode",
-              "label": "Locked Until"
-            }
-          },
-          {
-            "kind": "instructionArgumentNode",
-            "name": "epoch",
-            "type": {
-              "kind": "optionTypeNode",
-              "fixed": false,
-              "item": {
-                "kind": "definedTypeLinkNode",
-                "name": "epoch"
+            {
+              "kind": "structFieldTypeNode",
+              "identifier": "unixTimestamp",
+              "type": {
+                "kind": "optionTypeNode",
+                "fixed": false,
+                "item": {
+                  "kind": "definedTypeLinkNode",
+                  "identifier": "unixTimestamp"
+                },
+                "prefix": {
+                  "kind": "integerTypeNode",
+                  "format": "u8",
+                  "endian": "le"
+                }
               },
-              "prefix": {
-                "kind": "numberTypeNode",
-                "format": "u8",
-                "endian": "le"
+              "display": {
+                "kind": "structFieldDisplayNode",
+                "label": "Locked Until"
               }
             },
-            "display": {
-              "kind": "structFieldDisplayNode",
-              "label": "Locked Until Epoch"
+            {
+              "kind": "structFieldTypeNode",
+              "identifier": "epoch",
+              "type": {
+                "kind": "optionTypeNode",
+                "fixed": false,
+                "item": {
+                  "kind": "definedTypeLinkNode",
+                  "identifier": "epoch"
+                },
+                "prefix": {
+                  "kind": "integerTypeNode",
+                  "format": "u8",
+                  "endian": "le"
+                }
+              },
+              "display": {
+                "kind": "structFieldDisplayNode",
+                "label": "Locked Until Epoch"
+              }
             }
-          }
-        ],
+          ]
+        },
         "discriminators": [
           {
             "kind": "fieldDiscriminatorNode",
-            "name": "discriminator",
+            "path": "discriminator",
             "offset": 0
           }
         ],
@@ -1257,32 +1243,35 @@
       },
       {
         "kind": "instructionNode",
-        "name": "getMinimumDelegation",
+        "identifier": "getMinimumDelegation",
         "optionalAccountStrategy": "omitted",
-        "arguments": [
-          {
-            "kind": "instructionArgumentNode",
-            "name": "discriminator",
-            "defaultValueStrategy": "omitted",
-            "type": {
-              "kind": "numberTypeNode",
-              "format": "u32",
-              "endian": "le"
-            },
-            "defaultValue": {
-              "kind": "numberValueNode",
-              "number": 13
-            },
-            "display": {
-              "kind": "structFieldDisplayNode",
-              "skip": "always"
+        "data": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "identifier": "discriminator",
+              "defaultValueStrategy": "omitted",
+              "type": {
+                "kind": "integerTypeNode",
+                "format": "u32",
+                "endian": "le"
+              },
+              "defaultValue": {
+                "kind": "integerValueNode",
+                "value": "13"
+              },
+              "display": {
+                "kind": "structFieldDisplayNode",
+                "skip": "always"
+              }
             }
-          }
-        ],
+          ]
+        },
         "discriminators": [
           {
             "kind": "fieldDiscriminatorNode",
-            "name": "discriminator",
+            "path": "discriminator",
             "offset": 0
           }
         ],
@@ -1293,18 +1282,16 @@
       },
       {
         "kind": "instructionNode",
-        "name": "deactivateDelinquent",
+        "identifier": "deactivateDelinquent",
         "optionalAccountStrategy": "omitted",
         "accounts": [
           {
             "kind": "instructionAccountNode",
-            "name": "stake",
+            "identifier": "stake",
             "isWritable": true,
             "isSigner": false,
             "isOptional": false,
-            "docs": [
-              "Delegated stake account"
-            ],
+            "docs": "Delegated stake account",
             "display": {
               "kind": "instructionAccountDisplayNode",
               "label": "Stake Account"
@@ -1312,13 +1299,11 @@
           },
           {
             "kind": "instructionAccountNode",
-            "name": "delinquentVote",
+            "identifier": "delinquentVote",
             "isWritable": false,
             "isSigner": false,
             "isOptional": false,
-            "docs": [
-              "Delinquent vote account for the delegated stake account"
-            ],
+            "docs": "Delinquent vote account for the delegated stake account",
             "display": {
               "kind": "instructionAccountDisplayNode",
               "label": "Delinquent Vote Account"
@@ -1326,43 +1311,44 @@
           },
           {
             "kind": "instructionAccountNode",
-            "name": "referenceVote",
+            "identifier": "referenceVote",
             "isWritable": false,
             "isSigner": false,
             "isOptional": false,
-            "docs": [
-              "Reference vote account that has voted in each of the last `MINIMUM_DELINQUENT_EPOCHS_FOR_DEACTIVATION` epochs"
-            ],
+            "docs": "Reference vote account that has voted in each of the last `MINIMUM_DELINQUENT_EPOCHS_FOR_DEACTIVATION` epochs",
             "display": {
               "kind": "instructionAccountDisplayNode",
               "label": "Reference Vote Account"
             }
           }
         ],
-        "arguments": [
-          {
-            "kind": "instructionArgumentNode",
-            "name": "discriminator",
-            "defaultValueStrategy": "omitted",
-            "type": {
-              "kind": "numberTypeNode",
-              "format": "u32",
-              "endian": "le"
-            },
-            "defaultValue": {
-              "kind": "numberValueNode",
-              "number": 14
-            },
-            "display": {
-              "kind": "structFieldDisplayNode",
-              "skip": "always"
+        "data": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "identifier": "discriminator",
+              "defaultValueStrategy": "omitted",
+              "type": {
+                "kind": "integerTypeNode",
+                "format": "u32",
+                "endian": "le"
+              },
+              "defaultValue": {
+                "kind": "integerValueNode",
+                "value": "14"
+              },
+              "display": {
+                "kind": "structFieldDisplayNode",
+                "skip": "always"
+              }
             }
-          }
-        ],
+          ]
+        },
         "discriminators": [
           {
             "kind": "fieldDiscriminatorNode",
-            "name": "discriminator",
+            "path": "discriminator",
             "offset": 0
           }
         ],
@@ -1374,18 +1360,16 @@
       },
       {
         "kind": "instructionNode",
-        "name": "moveStake",
+        "identifier": "moveStake",
         "optionalAccountStrategy": "omitted",
         "accounts": [
           {
             "kind": "instructionAccountNode",
-            "name": "sourceStake",
+            "identifier": "sourceStake",
             "isWritable": true,
             "isSigner": false,
             "isOptional": false,
-            "docs": [
-              "Active source stake account"
-            ],
+            "docs": "Active source stake account",
             "display": {
               "kind": "instructionAccountDisplayNode",
               "label": "From"
@@ -1393,13 +1377,11 @@
           },
           {
             "kind": "instructionAccountNode",
-            "name": "destinationStake",
+            "identifier": "destinationStake",
             "isWritable": true,
             "isSigner": false,
             "isOptional": false,
-            "docs": [
-              "Active or inactive destination stake account"
-            ],
+            "docs": "Active or inactive destination stake account",
             "display": {
               "kind": "instructionAccountDisplayNode",
               "label": "To"
@@ -1407,63 +1389,64 @@
           },
           {
             "kind": "instructionAccountNode",
-            "name": "stakeAuthority",
+            "identifier": "stakeAuthority",
             "isWritable": false,
             "isSigner": true,
             "isOptional": false,
-            "docs": [
-              "Stake authority"
-            ]
+            "docs": "Stake authority"
           }
         ],
-        "arguments": [
-          {
-            "kind": "instructionArgumentNode",
-            "name": "discriminator",
-            "defaultValueStrategy": "omitted",
-            "type": {
-              "kind": "numberTypeNode",
-              "format": "u32",
-              "endian": "le"
-            },
-            "defaultValue": {
-              "kind": "numberValueNode",
-              "number": 16
-            },
-            "display": {
-              "kind": "structFieldDisplayNode",
-              "skip": "always"
-            }
-          },
-          {
-            "kind": "instructionArgumentNode",
-            "name": "args",
-            "type": {
-              "kind": "numberTypeNode",
-              "format": "u64",
-              "endian": "le",
+        "data": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "identifier": "discriminator",
+              "defaultValueStrategy": "omitted",
+              "type": {
+                "kind": "integerTypeNode",
+                "format": "u32",
+                "endian": "le"
+              },
+              "defaultValue": {
+                "kind": "integerValueNode",
+                "value": "16"
+              },
               "display": {
-                "kind": "amountNumberDisplayNode",
-                "decimals": {
-                  "kind": "numberValueNode",
-                  "number": 9
-                },
-                "unit": {
-                  "kind": "stringValueNode",
-                  "string": "SOL"
-                }
+                "kind": "structFieldDisplayNode",
+                "skip": "always"
               }
             },
-            "display": {
-              "kind": "structFieldDisplayNode",
-              "label": "Amount"
+            {
+              "kind": "structFieldTypeNode",
+              "identifier": "args",
+              "type": {
+                "kind": "integerTypeNode",
+                "format": "u64",
+                "endian": "le",
+                "display": {
+                  "kind": "amountNumberDisplayNode",
+                  "decimals": {
+                    "kind": "integerValueNode",
+                    "value": "9"
+                  },
+                  "unit": {
+                    "kind": "stringValueNode",
+                    "string": "SOL"
+                  }
+                }
+              },
+              "display": {
+                "kind": "structFieldDisplayNode",
+                "label": "Amount"
+              }
             }
-          }
-        ],
+          ]
+        },
         "discriminators": [
           {
             "kind": "fieldDiscriminatorNode",
-            "name": "discriminator",
+            "path": "discriminator",
             "offset": 0
           }
         ],
@@ -1475,18 +1458,16 @@
       },
       {
         "kind": "instructionNode",
-        "name": "moveLamports",
+        "identifier": "moveLamports",
         "optionalAccountStrategy": "omitted",
         "accounts": [
           {
             "kind": "instructionAccountNode",
-            "name": "sourceStake",
+            "identifier": "sourceStake",
             "isWritable": true,
             "isSigner": false,
             "isOptional": false,
-            "docs": [
-              "Active or inactive source stake account"
-            ],
+            "docs": "Active or inactive source stake account",
             "display": {
               "kind": "instructionAccountDisplayNode",
               "label": "From"
@@ -1494,13 +1475,11 @@
           },
           {
             "kind": "instructionAccountNode",
-            "name": "destinationStake",
+            "identifier": "destinationStake",
             "isWritable": true,
             "isSigner": false,
             "isOptional": false,
-            "docs": [
-              "Mergeable destination stake account"
-            ],
+            "docs": "Mergeable destination stake account",
             "display": {
               "kind": "instructionAccountDisplayNode",
               "label": "To"
@@ -1508,63 +1487,64 @@
           },
           {
             "kind": "instructionAccountNode",
-            "name": "stakeAuthority",
+            "identifier": "stakeAuthority",
             "isWritable": false,
             "isSigner": true,
             "isOptional": false,
-            "docs": [
-              "Stake authority"
-            ]
+            "docs": "Stake authority"
           }
         ],
-        "arguments": [
-          {
-            "kind": "instructionArgumentNode",
-            "name": "discriminator",
-            "defaultValueStrategy": "omitted",
-            "type": {
-              "kind": "numberTypeNode",
-              "format": "u32",
-              "endian": "le"
-            },
-            "defaultValue": {
-              "kind": "numberValueNode",
-              "number": 17
-            },
-            "display": {
-              "kind": "structFieldDisplayNode",
-              "skip": "always"
-            }
-          },
-          {
-            "kind": "instructionArgumentNode",
-            "name": "args",
-            "type": {
-              "kind": "numberTypeNode",
-              "format": "u64",
-              "endian": "le",
+        "data": {
+          "kind": "structTypeNode",
+          "fields": [
+            {
+              "kind": "structFieldTypeNode",
+              "identifier": "discriminator",
+              "defaultValueStrategy": "omitted",
+              "type": {
+                "kind": "integerTypeNode",
+                "format": "u32",
+                "endian": "le"
+              },
+              "defaultValue": {
+                "kind": "integerValueNode",
+                "value": "17"
+              },
               "display": {
-                "kind": "amountNumberDisplayNode",
-                "decimals": {
-                  "kind": "numberValueNode",
-                  "number": 9
-                },
-                "unit": {
-                  "kind": "stringValueNode",
-                  "string": "SOL"
-                }
+                "kind": "structFieldDisplayNode",
+                "skip": "always"
               }
             },
-            "display": {
-              "kind": "structFieldDisplayNode",
-              "label": "Amount"
+            {
+              "kind": "structFieldTypeNode",
+              "identifier": "args",
+              "type": {
+                "kind": "integerTypeNode",
+                "format": "u64",
+                "endian": "le",
+                "display": {
+                  "kind": "amountNumberDisplayNode",
+                  "decimals": {
+                    "kind": "integerValueNode",
+                    "value": "9"
+                  },
+                  "unit": {
+                    "kind": "stringValueNode",
+                    "string": "SOL"
+                  }
+                }
+              },
+              "display": {
+                "kind": "structFieldDisplayNode",
+                "label": "Amount"
+              }
             }
-          }
-        ],
+          ]
+        },
         "discriminators": [
           {
             "kind": "fieldDiscriminatorNode",
-            "name": "discriminator",
+            "path": "discriminator",
             "offset": 0
           }
         ],
@@ -1578,36 +1558,36 @@
     "definedTypes": [
       {
         "kind": "definedTypeNode",
-        "name": "epoch",
+        "identifier": "epoch",
         "type": {
-          "kind": "numberTypeNode",
+          "kind": "integerTypeNode",
           "format": "u64",
           "endian": "le"
         }
       },
       {
         "kind": "definedTypeNode",
-        "name": "unixTimestamp",
+        "identifier": "unixTimestamp",
         "type": {
-          "kind": "numberTypeNode",
-          "format": "i64",
-          "endian": "le",
-          "display": {
-            "kind": "dateTimeNumberDisplayNode"
+          "kind": "dateTimeTypeNode",
+          "number": {
+            "kind": "integerTypeNode",
+            "format": "i64",
+            "endian": "le"
           }
         }
       },
       {
         "kind": "definedTypeNode",
-        "name": "stakeFlags",
+        "identifier": "stakeFlags",
         "type": {
           "kind": "structTypeNode",
           "fields": [
             {
               "kind": "structFieldTypeNode",
-              "name": "bits",
+              "identifier": "bits",
               "type": {
-                "kind": "numberTypeNode",
+                "kind": "integerTypeNode",
                 "format": "u8",
                 "endian": "le"
               }
@@ -1617,51 +1597,51 @@
       },
       {
         "kind": "definedTypeNode",
-        "name": "stakeState",
+        "identifier": "stakeState",
         "type": {
           "kind": "enumTypeNode",
           "variants": [
             {
-              "kind": "enumEmptyVariantTypeNode",
-              "name": "uninitialized"
+              "kind": "enumVariantTypeNode",
+              "identifier": "uninitialized"
             },
             {
-              "kind": "enumTupleVariantTypeNode",
-              "name": "initialized",
-              "tuple": {
+              "kind": "enumVariantTypeNode",
+              "identifier": "initialized",
+              "data": {
                 "kind": "tupleTypeNode",
                 "items": [
                   {
                     "kind": "definedTypeLinkNode",
-                    "name": "meta"
+                    "identifier": "meta"
                   }
                 ]
               }
             },
             {
-              "kind": "enumTupleVariantTypeNode",
-              "name": "stake",
-              "tuple": {
+              "kind": "enumVariantTypeNode",
+              "identifier": "stake",
+              "data": {
                 "kind": "tupleTypeNode",
                 "items": [
                   {
                     "kind": "definedTypeLinkNode",
-                    "name": "meta"
+                    "identifier": "meta"
                   },
                   {
                     "kind": "definedTypeLinkNode",
-                    "name": "stake"
+                    "identifier": "stake"
                   }
                 ]
               }
             },
             {
-              "kind": "enumEmptyVariantTypeNode",
-              "name": "rewardsPool"
+              "kind": "enumVariantTypeNode",
+              "identifier": "rewardsPool"
             }
           ],
           "size": {
-            "kind": "numberTypeNode",
+            "kind": "integerTypeNode",
             "format": "u32",
             "endian": "le"
           }
@@ -1669,55 +1649,55 @@
       },
       {
         "kind": "definedTypeNode",
-        "name": "stakeStateV2",
+        "identifier": "stakeStateV2",
         "type": {
           "kind": "enumTypeNode",
           "variants": [
             {
-              "kind": "enumEmptyVariantTypeNode",
-              "name": "uninitialized"
+              "kind": "enumVariantTypeNode",
+              "identifier": "uninitialized"
             },
             {
-              "kind": "enumTupleVariantTypeNode",
-              "name": "initialized",
-              "tuple": {
+              "kind": "enumVariantTypeNode",
+              "identifier": "initialized",
+              "data": {
                 "kind": "tupleTypeNode",
                 "items": [
                   {
                     "kind": "definedTypeLinkNode",
-                    "name": "meta"
+                    "identifier": "meta"
                   }
                 ]
               }
             },
             {
-              "kind": "enumTupleVariantTypeNode",
-              "name": "stake",
-              "tuple": {
+              "kind": "enumVariantTypeNode",
+              "identifier": "stake",
+              "data": {
                 "kind": "tupleTypeNode",
                 "items": [
                   {
                     "kind": "definedTypeLinkNode",
-                    "name": "meta"
+                    "identifier": "meta"
                   },
                   {
                     "kind": "definedTypeLinkNode",
-                    "name": "stake"
+                    "identifier": "stake"
                   },
                   {
                     "kind": "definedTypeLinkNode",
-                    "name": "stakeFlags"
+                    "identifier": "stakeFlags"
                   }
                 ]
               }
             },
             {
-              "kind": "enumEmptyVariantTypeNode",
-              "name": "rewardsPool"
+              "kind": "enumVariantTypeNode",
+              "identifier": "rewardsPool"
             }
           ],
           "size": {
-            "kind": "numberTypeNode",
+            "kind": "integerTypeNode",
             "format": "u32",
             "endian": "le"
           }
@@ -1725,21 +1705,21 @@
       },
       {
         "kind": "definedTypeNode",
-        "name": "stakeAuthorize",
+        "identifier": "stakeAuthorize",
         "type": {
           "kind": "enumTypeNode",
           "variants": [
             {
-              "kind": "enumEmptyVariantTypeNode",
-              "name": "staker"
+              "kind": "enumVariantTypeNode",
+              "identifier": "staker"
             },
             {
-              "kind": "enumEmptyVariantTypeNode",
-              "name": "withdrawer"
+              "kind": "enumVariantTypeNode",
+              "identifier": "withdrawer"
             }
           ],
           "size": {
-            "kind": "numberTypeNode",
+            "kind": "integerTypeNode",
             "format": "u32",
             "endian": "le"
           }
@@ -1747,16 +1727,16 @@
       },
       {
         "kind": "definedTypeNode",
-        "name": "lockup",
+        "identifier": "lockup",
         "type": {
           "kind": "structTypeNode",
           "fields": [
             {
               "kind": "structFieldTypeNode",
-              "name": "unixTimestamp",
+              "identifier": "unixTimestamp",
               "type": {
                 "kind": "definedTypeLinkNode",
-                "name": "unixTimestamp"
+                "identifier": "unixTimestamp"
               },
               "display": {
                 "kind": "structFieldDisplayNode",
@@ -1765,10 +1745,10 @@
             },
             {
               "kind": "structFieldTypeNode",
-              "name": "epoch",
+              "identifier": "epoch",
               "type": {
                 "kind": "definedTypeLinkNode",
-                "name": "epoch"
+                "identifier": "epoch"
               },
               "display": {
                 "kind": "structFieldDisplayNode",
@@ -1777,7 +1757,7 @@
             },
             {
               "kind": "structFieldTypeNode",
-              "name": "custodian",
+              "identifier": "custodian",
               "type": {
                 "kind": "publicKeyTypeNode"
               }
@@ -1787,20 +1767,20 @@
       },
       {
         "kind": "definedTypeNode",
-        "name": "authorized",
+        "identifier": "authorized",
         "type": {
           "kind": "structTypeNode",
           "fields": [
             {
               "kind": "structFieldTypeNode",
-              "name": "staker",
+              "identifier": "staker",
               "type": {
                 "kind": "publicKeyTypeNode"
               }
             },
             {
               "kind": "structFieldTypeNode",
-              "name": "withdrawer",
+              "identifier": "withdrawer",
               "type": {
                 "kind": "publicKeyTypeNode"
               }
@@ -1810,22 +1790,22 @@
       },
       {
         "kind": "definedTypeNode",
-        "name": "meta",
+        "identifier": "meta",
         "type": {
           "kind": "structTypeNode",
           "fields": [
             {
               "kind": "structFieldTypeNode",
-              "name": "rentExemptReserve",
+              "identifier": "rentExemptReserve",
               "type": {
-                "kind": "numberTypeNode",
+                "kind": "integerTypeNode",
                 "format": "u64",
                 "endian": "le",
                 "display": {
                   "kind": "amountNumberDisplayNode",
                   "decimals": {
-                    "kind": "numberValueNode",
-                    "number": 9
+                    "kind": "integerValueNode",
+                    "value": "9"
                   },
                   "unit": {
                     "kind": "stringValueNode",
@@ -1836,18 +1816,18 @@
             },
             {
               "kind": "structFieldTypeNode",
-              "name": "authorized",
+              "identifier": "authorized",
               "type": {
                 "kind": "definedTypeLinkNode",
-                "name": "authorized"
+                "identifier": "authorized"
               }
             },
             {
               "kind": "structFieldTypeNode",
-              "name": "lockup",
+              "identifier": "lockup",
               "type": {
                 "kind": "definedTypeLinkNode",
-                "name": "lockup"
+                "identifier": "lockup"
               }
             }
           ]
@@ -1855,13 +1835,13 @@
       },
       {
         "kind": "definedTypeNode",
-        "name": "delegation",
+        "identifier": "delegation",
         "type": {
           "kind": "structTypeNode",
           "fields": [
             {
               "kind": "structFieldTypeNode",
-              "name": "voterPubkey",
+              "identifier": "voterPubkey",
               "type": {
                 "kind": "publicKeyTypeNode"
               },
@@ -1872,16 +1852,16 @@
             },
             {
               "kind": "structFieldTypeNode",
-              "name": "stake",
+              "identifier": "stake",
               "type": {
-                "kind": "numberTypeNode",
+                "kind": "integerTypeNode",
                 "format": "u64",
                 "endian": "le",
                 "display": {
                   "kind": "amountNumberDisplayNode",
                   "decimals": {
-                    "kind": "numberValueNode",
-                    "number": 9
+                    "kind": "integerValueNode",
+                    "value": "9"
                   },
                   "unit": {
                     "kind": "stringValueNode",
@@ -1896,27 +1876,27 @@
             },
             {
               "kind": "structFieldTypeNode",
-              "name": "activationEpoch",
+              "identifier": "activationEpoch",
               "type": {
                 "kind": "definedTypeLinkNode",
-                "name": "epoch"
+                "identifier": "epoch"
               }
             },
             {
               "kind": "structFieldTypeNode",
-              "name": "deactivationEpoch",
+              "identifier": "deactivationEpoch",
               "type": {
                 "kind": "definedTypeLinkNode",
-                "name": "epoch"
+                "identifier": "epoch"
               }
             },
             {
               "kind": "structFieldTypeNode",
-              "name": "reserved",
+              "identifier": "reserved",
               "type": {
                 "kind": "arrayTypeNode",
                 "item": {
-                  "kind": "numberTypeNode",
+                  "kind": "integerTypeNode",
                   "format": "u8",
                   "endian": "le"
                 },
@@ -1935,23 +1915,23 @@
       },
       {
         "kind": "definedTypeNode",
-        "name": "stake",
+        "identifier": "stake",
         "type": {
           "kind": "structTypeNode",
           "fields": [
             {
               "kind": "structFieldTypeNode",
-              "name": "delegation",
+              "identifier": "delegation",
               "type": {
                 "kind": "definedTypeLinkNode",
-                "name": "delegation"
+                "identifier": "delegation"
               }
             },
             {
               "kind": "structFieldTypeNode",
-              "name": "creditsObserved",
+              "identifier": "creditsObserved",
               "type": {
-                "kind": "numberTypeNode",
+                "kind": "integerTypeNode",
                 "format": "u64",
                 "endian": "le"
               }
@@ -1963,124 +1943,105 @@
     "errors": [
       {
         "kind": "errorNode",
-        "name": "noCreditsToRedeem",
+        "identifier": "noCreditsToRedeem",
         "code": 0,
         "message": "Not enough credits to redeem"
       },
       {
         "kind": "errorNode",
-        "name": "lockupInForce",
+        "identifier": "lockupInForce",
         "code": 1,
         "message": "Lockup has not yet expired"
       },
       {
         "kind": "errorNode",
-        "name": "alreadyDeactivated",
+        "identifier": "alreadyDeactivated",
         "code": 2,
         "message": "Stake already deactivated"
       },
       {
         "kind": "errorNode",
-        "name": "tooSoonToRedelegate",
+        "identifier": "tooSoonToRedelegate",
         "code": 3,
         "message": "One re-delegation permitted per epoch"
       },
       {
         "kind": "errorNode",
-        "name": "insufficientStake",
+        "identifier": "insufficientStake",
         "code": 4,
         "message": "Split amount is more than is staked"
       },
       {
         "kind": "errorNode",
-        "name": "mergeTransientStake",
+        "identifier": "mergeTransientStake",
         "code": 5,
         "message": "Stake account with transient stake cannot be merged"
       },
       {
         "kind": "errorNode",
-        "name": "mergeMismatch",
+        "identifier": "mergeMismatch",
         "code": 6,
         "message": "Stake account merge failed due to different authority, lockups or state"
       },
       {
         "kind": "errorNode",
-        "name": "custodianMissing",
+        "identifier": "custodianMissing",
         "code": 7,
         "message": "Custodian address not present"
       },
       {
         "kind": "errorNode",
-        "name": "custodianSignatureMissing",
+        "identifier": "custodianSignatureMissing",
         "code": 8,
         "message": "Custodian signature not present"
       },
       {
         "kind": "errorNode",
-        "name": "insufficientReferenceVotes",
+        "identifier": "insufficientReferenceVotes",
         "code": 9,
         "message": "Insufficient voting activity in the reference vote account"
       },
       {
         "kind": "errorNode",
-        "name": "voteAddressMismatch",
+        "identifier": "voteAddressMismatch",
         "code": 10,
         "message": "Stake account is not delegated to the provided vote account"
       },
       {
         "kind": "errorNode",
-        "name": "minimumDelinquentEpochsForDeactivationNotMet",
+        "identifier": "minimumDelinquentEpochsForDeactivationNotMet",
         "code": 11,
         "message": "Stake account has not been delinquent for the minimum epochs required for deactivation"
       },
       {
         "kind": "errorNode",
-        "name": "insufficientDelegation",
+        "identifier": "insufficientDelegation",
         "code": 12,
         "message": "Delegation amount is less than the minimum"
       },
       {
         "kind": "errorNode",
-        "name": "redelegateTransientOrInactiveStake",
+        "identifier": "redelegateTransientOrInactiveStake",
         "code": 13,
         "message": "Stake account with transient or inactive stake cannot be redelegated"
       },
       {
         "kind": "errorNode",
-        "name": "redelegateToSameVoteAccount",
+        "identifier": "redelegateToSameVoteAccount",
         "code": 14,
         "message": "Stake redelegation to the same vote account is not permitted"
       },
       {
         "kind": "errorNode",
-        "name": "redelegatedStakeMustFullyActivateBeforeDeactivationIsPermitted",
+        "identifier": "redelegatedStakeMustFullyActivateBeforeDeactivationIsPermitted",
         "code": 15,
         "message": "Redelegated stake must be fully activated before deactivation"
       },
       {
         "kind": "errorNode",
-        "name": "epochRewardsActive",
+        "identifier": "epochRewardsActive",
         "code": 16,
         "message": "Stake action is not permitted while the epoch rewards period is active"
-      }
-    ],
-    "accounts": [
-      {
-        "kind": "accountNode",
-        "name": "stakeStateAccount",
-        "data": {
-          "kind": "structTypeNode",
-          "fields": [
-            {
-              "kind": "structFieldTypeNode",
-              "name": "state",
-              "type": {
-                "kind": "definedTypeLinkNode",
-                "name": "stakeStateV2"
-              }
-            }
-          ]
-        }
       }
     ]
   }
