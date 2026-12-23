@@ -43,11 +43,12 @@ CI regenerates every client from its IDL on every push and asserts `git diff --e
 ## Quickstart
 
 ```bash
-npm install --save-dev codama@rc codama-kotlin@rc
+npm install --save-dev codama@rc github:solanachetis/codama-kotlin
 ```
 
 Version 0.2 reads **Codama 2** IDLs only and needs Node.js 22.12 or later. Codama 2 is still a release candidate, hence the
-`rc` tags: its final version is [planned for January 25, 2027 at the earliest](https://github.com/codama-idl/spec/issues/102).
+`rc` tag: its final version is [planned for January 25, 2027 at the earliest](https://github.com/codama-idl/spec/issues/102).
+`codama-kotlin` is installed from GitHub: it is not on the npm registry.
 Coming from version 0.1? See [what changes](https://github.com/solanachetis/codama-kotlin/blob/main/CHANGELOG.md).
 
 Convert a Codama 1.x IDL once with the official tool:

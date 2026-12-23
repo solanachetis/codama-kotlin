@@ -1,15 +1,15 @@
 # Changelog
 
-Version 0.1.0 was only available from the GitHub repository. The first version on npm is 0.2.
+`codama-kotlin` is installed from GitHub. It is not on the npm registry.
 
-## 0.2.0-rc.0 (not published yet)
+## 0.2.0-rc.0
 
 Reads **Codama 2**. Tested with the candidate declared on 2026-12-14 (`codama` 2.0.0-rc.1).
 
 ### Moving from 0.1
 
 1. Use Node.js 22.12 or later, as Codama 2 does.
-2. Install the new versions: `npm install --save-dev codama@rc codama-kotlin@rc`.
+2. Install the new versions: `npm install --save-dev codama@rc github:solanachetis/codama-kotlin`.
 3. Convert each Codama 1.x IDL once: `npm install --save-dev @codama/upgrade@rc`, then `npx codama upgrade idl/program.json`.
    For an Anchor IDL, convert it again with `@codama/nodes-from-anchor@rc`.
 4. Generate the Kotlin again. The command and the options are the same.
