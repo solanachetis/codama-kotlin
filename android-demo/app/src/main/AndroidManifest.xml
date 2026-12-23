@@ -15,8 +15,10 @@
         android:label="@string/app_name"
         android:allowBackup="false"
         android:theme="@android:style/Theme.Material.NoActionBar">
+        <!-- The screen keeps the connected wallet in memory: rotating the phone must not start it again. -->
         <activity
             android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
