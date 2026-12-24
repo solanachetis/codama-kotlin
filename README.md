@@ -1,6 +1,6 @@
 # codama-kotlin
 
-A **Codama renderer for Kotlin & Android** targeting [`com.solanamobile:web3-solana`](https://github.com/solana-mobile/web3-solana) — the official library used to build native Solana Mobile & **Solana Seeker** apps.
+A **Codama renderer for Kotlin & Android** targeting [`com.solanamobile:web3-solana`](https://github.com/solana-mobile/web3-core) — the official library used to build native Solana Mobile & **Solana Seeker** apps.
 
 Given any **Codama IDL** (or Anchor IDL converted via `@codama/nodes-from-anchor`), `codama-kotlin` generates a clean, typed Kotlin client with:
 
