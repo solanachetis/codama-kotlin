@@ -1,5 +1,8 @@
 # codama-kotlin
 
+[![CI](https://github.com/solanachetis/codama-kotlin/actions/workflows/ci.yml/badge.svg)](https://github.com/solanachetis/codama-kotlin/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 A **Codama renderer for Kotlin & Android** targeting [`com.solanamobile:web3-solana`](https://github.com/solana-mobile/web3-solana) — the official library used to build native Solana Mobile & **Solana Seeker** apps.
 
 Given any **Codama IDL** (or Anchor IDL converted via `@codama/nodes-from-anchor`), `codama-kotlin` generates a clean, typed Kotlin client with:
@@ -138,3 +141,17 @@ In addition to the generated clients, `kotlin-demo/src/main/kotlin/` includes ha
 
 - **`core/`** — `SolanaRpc.kt`, `LegacyTransaction.kt`, `TransactionReader.kt` (legacy, v0, and v1 / SIMD-0385), `WalletHealth.kt`, `ExampleScam.kt`, `DevnetTestApproval.kt`.
 - **`safety/`** — `TransactionGuard.kt` & `GuardTexts.kt` (EN/FR), built on top of the generated instruction parsers.
+
+---
+
+## SolanaChetis Seeker Toolkit
+
+Part of a modular set of open-source tools for building and testing Solana Seeker apps:
+
+- [`mwa-test-kit`](https://github.com/solanachetis/mwa-test-kit) — Fake MWA 2.0 / Seeker Connect wallet for JVM & Android tests
+- [`solana-explain`](https://github.com/solanachetis/solana-explain) — Plain-language Solana transaction explainer (EN/FR + Compose sheet)
+- [`sgt-kotlin`](https://github.com/solanachetis/sgt-kotlin) — Seeker Genesis Token (SGT) & Sign-In With Solana (SIWS) verification
+- [`jupiter-kotlin`](https://github.com/solanachetis/jupiter-kotlin) — Typed Kotlin client for Jupiter APIs with MWA signing bridge
+- [`skr-kotlin`](https://github.com/solanachetis/skr-kotlin) — Read-only `.skr` Seeker domain resolver
+- [`codama-kotlin`](https://github.com/solanachetis/codama-kotlin) & [`codama-kotlin-gradle-plugin`](https://github.com/solanachetis/codama-kotlin-gradle-plugin) — Codama-to-Kotlin client generator
+- [`seeker-preflight`](https://github.com/solanachetis/seeker-preflight) — Pre-submission CLI & GitHub Action for the Solana dApp Store
