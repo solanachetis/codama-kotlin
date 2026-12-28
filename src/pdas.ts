@@ -19,6 +19,16 @@ export const hasProgramSeed = (pda: any): boolean => (pda.seeds ?? []).some((see
 const hasLink = (node: any): boolean =>
   typeof node === 'object' && node !== null && (node.kind === 'definedTypeLinkNode' || Object.values(node).some(hasLink));
 
+/** The PDAs of this IDL that an instruction derives with another program than ours: ours would give a wrong address. */
+function pdasOfAnotherProgram(node: any, own: string, names = new Set<string>()): Set<string> {
+  if (typeof node !== 'object' || node === null) return names;
+  const program = node.kind === 'pdaValueNode' ? node.programId : undefined;
+  const ours = program?.kind === 'programIdValueNode' || (program?.kind === 'publicKeyValueNode' && program.publicKey === own);
+  if (program && !ours && node.pda?.kind === 'pdaLinkNode' && !node.pda.program) names.add(node.pda.name);
+  Object.values(node).forEach((child) => pdasOfAnotherProgram(child, own, names));
+  return names;
+}
+
 /** The kind of type each constant value is written with. */
 const SEED_TYPES: Record<string, string> = {
   programIdValueNode: 'publicKeyTypeNode',
@@ -87,6 +97,7 @@ function seedBytes(ctx: RenderContext, seed: any, params: SeedParam[]): string {
 export function renderPdas(ctx: RenderContext, files: Map<string, string>, relPath: (sub: string, file: string) => string): void {
   const pdaPrograms = [ctx.program, ...ctx.additionalPrograms];
   const allNames = pdaPrograms.flatMap((p) => p.pdas.map((pda) => pda.name));
+  const otherProgram = pdasOfAnotherProgram(ctx.program.instructions, ctx.program.publicKey);
   ctx.shadowed = new Set([ctx.programObject]);
   for (const p of pdaPrograms) {
     const defaultProgramId = p === ctx.program ? `${ctx.programObject}.PROGRAM_ID` : `SolanaPublicKey.from("${p.publicKey}")`;
@@ -103,6 +114,7 @@ export function renderPdas(ctx: RenderContext, files: Map<string, string>, relPa
       const params: SeedParam[] = [];
       const seeds = (pda.seeds || []).map((s: any) => seedBytes(ctx, s, params));
       const programId = pda.programId ? `SolanaPublicKey.from("${pda.programId}")` : defaultProgramId;
+      const noDefault = p === ctx.program && !pda.programId && otherProgram.has(pda.name);
       const paramDocs = params
         .filter((q) => q.docs && q.docs.length)
         .map((q) => `@param ${q.name.replace(/`/g, '')} ${q.docs!.join(' ')}`);
@@ -110,6 +122,7 @@ export function renderPdas(ctx: RenderContext, files: Map<string, string>, relPa
         ...(pda.docs || []),
         ...(p === ctx.program ? [] : [`A PDA of the ${p.name} program.`]),
         ...(paramDocs.length ? ['', ...paramDocs] : []),
+        ...(noDefault ? ['@param programId the program that owns the address: an instruction uses another one than this program.'] : []),
         '@return the address and its bump.',
       ];
       // Several programs may use the same name: only the main program keeps the short one.
@@ -126,7 +139,7 @@ export function renderPdas(ctx: RenderContext, files: Map<string, string>, relPa
         variableSeeds: params.map((q) => ({ name: q.rawName, ktType: q.kt, type: (pda.seeds as any[]).find((s) => s.name === q.rawName).type })),
       });
 
-      const code = seeds.join(' ') + params.map((q) => q.kt).join(' ') + programId;
+      const code = seeds.join(' ') + params.map((q) => q.kt).join(' ') + (noDefault ? '' : programId);
       const imports = [
         'com.solana.publickey.ProgramDerivedAddress',
         'com.solana.publickey.SolanaPublicKey',
@@ -141,7 +154,7 @@ export function renderPdas(ctx: RenderContext, files: Map<string, string>, relPa
         relPath('pdas', `${name}Pda.kt`),
         `${fileHeader(ctx.program.name, ctx.basePackage, 'pdas', imports)}
 ${kdoc(docs)}suspend fun ${fnName}(
-${[...params.map((q) => `    ${q.name}: ${q.kt},`), `    programId: SolanaPublicKey = ${programId},`].join('\n')}
+${[...params.map((q) => `    ${q.name}: ${q.kt},`), `    programId: SolanaPublicKey${noDefault ? '' : ` = ${programId}`},`].join('\n')}
 ): ProgramDerivedAddress = ProgramDerivedAddress.find(
     listOf(
 ${seeds.map((s: string) => `        ${s},`).join('\n')}

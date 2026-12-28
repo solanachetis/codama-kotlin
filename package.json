@@ -51,10 +51,10 @@
     "try-package": "npm run build && node scripts/try-package.mjs"
   },
   "dependencies": {
+    "@codama/nodes-from-anchor": "^2.0.0-rc.2",
     "codama": "^2.0.0-rc.1"
   },
   "devDependencies": {
-    "@codama/nodes-from-anchor": "^2.0.0-rc.2",
     "@codama/upgrade": "^2.0.0-rc.1",
     "@solana-program/address-lookup-table": "^0.16.0",
     "@solana-program/compute-budget": "^0.20.0",

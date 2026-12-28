@@ -3,15 +3,15 @@ package codama.generated.programs.edge.pdas
 
 import com.solana.publickey.ProgramDerivedAddress
 import com.solana.publickey.SolanaPublicKey
-import codama.generated.programs.edge.EdgeProgram
 import codama.generated.programs.edge.types.*
 
 /**
+ * @param programId the program that owns the address: an instruction uses another one than this program.
  * @return the address and its bump.
  */
 suspend fun findVaultPda(
     owner: SolanaPublicKey,
-    programId: SolanaPublicKey = EdgeProgram.PROGRAM_ID,
+    programId: SolanaPublicKey,
 ): ProgramDerivedAddress = ProgramDerivedAddress.find(
     listOf(
         "vault".encodeToByteArray(),

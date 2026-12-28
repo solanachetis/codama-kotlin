@@ -9,9 +9,9 @@ Reads **Codama 2**. Tested with the candidate declared on 2026-12-14 (`codama` 2
 ### Moving from 0.1
 
 1. Use Node.js 22.12 or later, as Codama 2 does.
-2. Install the new versions: `npm install --save-dev codama@rc github:solanachetis/codama-kotlin#codama-v2`.
+2. Install the new versions: `npm install --save-dev --allow-git=root codama@rc github:solanachetis/codama-kotlin#codama-v2`.
 3. Convert each Codama 1.x IDL once: `npm install --save-dev @codama/upgrade@rc`, then `npx codama upgrade idl/program.json`.
-   For an Anchor IDL, convert it again with `@codama/nodes-from-anchor@rc`.
+   An Anchor IDL no longer has to be converted: give it to the command as it is (an older one may need the address of the program, see the README).
 4. Generate the Kotlin again. The command and the options are the same.
 5. Fix what Kotlin then reports, if anything:
    - An account that may or may not sign has a new parameter, such as `authorityIsSigner`. Its default value does what 0.1
@@ -28,10 +28,12 @@ Reads **Codama 2**. Tested with the candidate declared on 2026-12-14 (`codama` 2
 - Decoders read a boolean as `true` only when it is 1, and refuse an option whose tag is neither 0 nor 1.
 - Parsers recognize neither of two instructions whose discriminators start alike, and only accept data that the builder would
   write the same way.
+- `find...Pda` has no default `programId` when an instruction derives the address with another program than the one of the IDL.
 - Only files that `codama-kotlin` generated are ever replaced or deleted.
 
 ### Added
 
+- The command, and `readIdl` for scripts, read Anchor IDLs (0.30 or later, and the older format) without converting them first.
 - Works with `codama run` (not on Windows yet: see the README).
 - Clients for the System, Stake, Address Lookup Table, Compute Budget, Memo, Config, Loader v3 and Associated Token Account
   programs, compared with their official JavaScript clients (only in part for the last two).

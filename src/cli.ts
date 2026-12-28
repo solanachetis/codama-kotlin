@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { RootNode } from 'codama';
+import { readIdl } from './anchor.js';
 import { writeKotlinFiles } from './render.js';
 
 function usage(): never {
@@ -44,7 +44,7 @@ if (!idlPath || !outDir || !packageName) {
 }
 
 try {
-  const root = JSON.parse(readFileSync(idlPath, 'utf8')) as RootNode;
+  const root = readIdl(readFileSync(idlPath, 'utf8'));
   const result = writeKotlinFiles(root, outDir, { packageName, runtimePackage, emitRuntime });
   const targetDir = join(outDir, ...packageName.split('.'));
   console.log(

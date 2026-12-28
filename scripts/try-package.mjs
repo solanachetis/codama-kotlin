@@ -44,6 +44,10 @@ try {
   assert.deepEqual(files(join(app, 'cli/codama/generated/token')), files(join(repo, 'kotlin-demo/src/main/kotlin/codama/generated/token')));
   step('command line: same Kotlin as in the repository');
 
+  cpSync(join(repo, 'idl/squads/squads_multisig_program.anchor.json'), join(app, 'idl/anchor.json'));
+  assert.match(run('npx codama-kotlin generate idl/anchor.json --out anchor --package demo'), /36 instructions/);
+  step('Anchor IDL, without converting it first');
+
   const old = { kind: 'rootNode', standard: 'codama', version: '1.5.0', additionalPrograms: [], program: {
     kind: 'programNode', name: 'counter', publicKey: '11111111111111111111111111111111', version: '1.0.0', docs: [],
     accounts: [], instructions: [], pdas: [], errors: [], definedTypes: [{ kind: 'definedTypeNode', name: 'point', docs: [], type: {

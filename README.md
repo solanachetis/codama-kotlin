@@ -2,7 +2,7 @@
 
 A **Codama renderer for Kotlin & Android** targeting [`com.solanamobile:web3-solana`](https://github.com/solana-mobile/web3-solana) — the official library used to build native Solana Mobile & **Solana Seeker** apps.
 
-Given any **Codama IDL** (or Anchor IDL converted via `@codama/nodes-from-anchor`), `codama-kotlin` generates a clean, typed Kotlin client with:
+Given any **Codama IDL** or **Anchor IDL**, `codama-kotlin` generates a clean, typed Kotlin client with:
 
 - **Typed instruction builders** (`fun transferCheckedInstruction(...)`) + **async PDA-resolving helpers** (`suspend fun ...InstructionAsync(...)` for `pdaValueNode` defaults)
 - **Bidirectional instruction parsers** (`sealed class TokenInstruction` + `parseTokenInstruction(...)`) for transaction inspection / wallet guards
@@ -43,10 +43,10 @@ CI regenerates every client from its IDL on every push and asserts `git diff --e
 ## Quickstart
 
 ```bash
-npm install --save-dev codama@rc github:solanachetis/codama-kotlin#codama-v2
+npm install --save-dev --allow-git=root codama@rc github:solanachetis/codama-kotlin#codama-v2
 ```
 
-Version 0.2 reads **Codama 2** IDLs only and needs Node.js 22.12 or later. Codama 2 is still a release candidate, hence the
+Version 0.2 reads **Codama 2** and **Anchor** IDLs and needs Node.js 22.12 or later. Codama 2 is still a release candidate, hence the
 `rc` tag: its final version is [planned for January 25, 2027 at the earliest](https://github.com/codama-idl/spec/issues/102).
 `codama-kotlin` is installed from GitHub: it is not on the npm registry. This version is on the `codama-v2` branch; `main` holds
 version 0.1, for Codama 1.x IDLs.
@@ -59,14 +59,22 @@ npm install --save-dev @codama/upgrade@rc
 npx codama upgrade idl/token.json
 ```
 
+An **Anchor** IDL needs no conversion: give the command the file that Anchor made (0.30 or later, or the older format). It is
+converted on the fly by the official [`@codama/nodes-from-anchor`](https://github.com/codama-idl/codama/tree/main/packages/nodes-from-anchor).
+An IDL older than Anchor 0.30 has to say the address of the program: add `"metadata": { "address": "<program id>" }` if it is
+missing.
+
+If you installed version 0.2 before it read Anchor IDLs, run the first `npm install` command again.
+
 ### 1. As a Codama Visitor (TypeScript / JavaScript)
 
 ```ts
 import { readFileSync } from 'node:fs';
-import { createFromRoot, type RootNode } from 'codama';
-import { renderVisitor } from 'codama-kotlin';
+import { createFromRoot } from 'codama';
+import { readIdl, renderVisitor } from 'codama-kotlin';
 
-const idl = JSON.parse(readFileSync('idl/token.json', 'utf8')) as RootNode;
+// A Codama 2 or an Anchor IDL
+const idl = readIdl(readFileSync('idl/token.json', 'utf8'));
 const codama = createFromRoot(idl);
 
 codama.accept(
@@ -157,12 +165,14 @@ cd kotlin-demo
 - **Names follow the casing of Codama 2:** `transfer_tokens` becomes `transferTokens` and `getURL` becomes `getUrl`. Two names that become the same one are refused.
 - **Parsers do not guess between discriminators:** when one starts like another one, neither instruction is recognized, nor is data that the builder would not write the same way. The comment of the parser lists the instructions it does not recognize, and the ones that nothing marks: their data may look like another instruction. When no instruction can be recognized, there is no parser.
 - **Parsers read what the IDL describes:** extra accounts and different signer or writable flags are not reported, so a wallet guard must also look at the original instruction.
-- **Codama 2 IDLs only**, tested with the release candidate `2.0.0-rc.1`. Codama 1.x IDLs must be converted first (see Quickstart).
+- **Codama 2 IDLs**, tested with the release candidate `2.0.0-rc.1`. Codama 1.x IDLs must be converted first (see Quickstart).
+- **Anchor IDLs** are read by the command and by `readIdl`. Calling `rootNodeFromAnchor` yourself, or `codama run`, skips their checks and may give wrong code without a word. The client has what the IDL describes: when an old IDL lacks something, such as its PDAs, add it with Codama visitors after `readIdl`, as `scripts/anchor-to-codama.mjs` does for Squads. Refused: types with a custom serialization, `bytemuckunsafe` ones that are neither `repr(C, packed)` nor `repr(transparent)`, or that contain an enum, an option, a list, text or themselves, generic enums, an account or event also used as a type, type names with a path (`state::Foo`), and generic constants that are not plain numbers. An address whose seeds repeat the same account or argument, or have a number of more than one byte, even inside a type, is a parameter: Anchor does not write in which order the program puts these bytes.
+- **Older Anchor format:** it does not say everything. Zero-copy accounts are not marked: if they have padding that is not a field, they are decoded wrong. Discriminators are computed from the names: `swap2` in the IDL may be `swap_2` in Rust, which gives another one. Accounts with a known name get the usual address by default, such as SPL Token for `tokenProgram`: give the other one for Token-2022.
 - **`codama run` fails on Windows** in that release candidate, before it reaches the renderer: use the `codama-kotlin` command there.
 - **Defaults that Kotlin does not compute** are required parameters. Among them: the ones only the app knows (payer, identity, resolvers, bumps), the address of a program (`programLinkNode`, `programIdValueNode`), lists and other values with several parts, PDAs written inside an account instead of linked (as the Anchor converter does for associated token accounts), and accounts computed from nested data, such as `config.fees[0]`. When such an account is optional, `null` leaves it out.
-- **Additional programs:** only PDAs from `additionalPrograms` are generated (not their instructions), and not the ones whose seeds use a type of that program: those are refused.
+- **Additional programs:** only PDAs from `additionalPrograms` are generated (not their instructions), with the address of that program as the default `programId` even when an instruction gives another one, and not the ones whose seeds use a type of that program: those are refused.
 - **"The program ID" as a seed** is not supported when the address belongs to another program, because the Codama specification and its official JavaScript renderer do not agree on which program it is. A PDA with another `programId` is refused; an account whose default changes the program is a required parameter.
-- **Gradle plugin:** not yet packaged as a Gradle plugin — run the Codama visitor / CLI and commit or wire a Gradle exec task.
+- **Gradle plugin:** it is a separate project, [`codama-kotlin-gradle-plugin`](https://github.com/solanachetis/codama-kotlin-gradle-plugin).
 - **Fail-fast:** everything that is not in this list either works or stops the generation with a message that says what is not supported.
 
 ---
@@ -171,8 +181,9 @@ cd kotlin-demo
 
 ```text
 src/                           TypeScript Codama Visitor renderer & CLI
-  index.ts                     Public API: renderVisitor, getRenderMapVisitor, renderKotlinFiles
+  index.ts                     Public API: readIdl, renderVisitor, getRenderMapVisitor, renderKotlinFiles
   cli.ts                       CLI entrypoint (`codama-kotlin generate ...`)
+  anchor.ts                    Tells Codama and Anchor IDLs apart, converts the Anchor ones
   render.ts                    RootNode visitor & file emission
   fromV2.ts                    Reads Codama 2 nodes, refuses the ones it does not know
   types.ts                     Type mapping, u128/i128, structs, sealed enums
