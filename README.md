@@ -206,3 +206,7 @@ In addition to the generated clients, `kotlin-demo/src/main/kotlin/` includes ha
 
 - **`core/`** — `SolanaRpc.kt`, `LegacyTransaction.kt`, `TransactionReader.kt` (legacy, v0, and v1 / SIMD-0385), `WalletHealth.kt`, `ExampleScam.kt`, `DevnetTestApproval.kt`.
 - **`safety/`** — `TransactionGuard.kt` & `GuardTexts.kt` (EN/FR), built on top of the generated instruction parsers.
+
+## License
+
+[MIT](LICENSE), except the IDLs of other projects and the clients made from them: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
